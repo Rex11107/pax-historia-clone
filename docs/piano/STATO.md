@@ -1,20 +1,20 @@
 # Stato del lavoro
 
-Aggiornato al 26 novembre 2026, dopo la fase C, area costruzione e ricerca (`bil/costruzione`). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
+Aggiornato al 7 dicembre 2026, dopo la fase C, area coloniale, prima parte: il regolamento (`bil/coloniale`). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: quella nata dall'unione della #41 (area politica). L'area costruzione e ricerca arriva con la #42.
-- **Prossimo**: **fase C — bilanciamento**, area **coloniale (00)** o **economia (03)** dopo l'unione della #42 → [`blocchi/C-bilanciamento.md`](blocchi/C-bilanciamento.md). Le alleanze incompatibili (Triplice) restano alla fase D, per scelta del giocatore.
+- **Ultima release**: quella nata dall'unione della #42 (costruzione e ricerca). Il regolamento coloniale arriva con la #43.
+- **Prossimo**: **fase C — bilanciamento**, area **coloniale, seconda parte** (campagne e Sudan, Opus) o **economia (03)** (Opus) dopo l'unione della #43 → [`blocchi/C-bilanciamento.md`](blocchi/C-bilanciamento.md). Le alleanze incompatibili (Triplice) restano alla fase D, per scelta del giocatore.
 
 ## PR aperte
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| #42 | `bil/costruzione` → `main` | fase C, area costruzione e ricerca | unire |
+| #43 | `bil/coloniale` → `main` | fase C, coloniale: regolamento di Berlino (Congo) | unire |
 
-Le PR #28-#41 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38 alla #41).
+Le PR #28-#42 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38 alla #42).
 
 ## Blocchi
 
