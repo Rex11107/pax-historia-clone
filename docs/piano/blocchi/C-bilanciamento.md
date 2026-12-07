@@ -12,7 +12,7 @@ Quasi tutto è 🔴: si cambiano numeri che muovono l'intera simulazione.
 | Economia (03) | esercito e flotta al costo storico; gettito per paese; spesa dell'IA a fasce; opere al 5-15% l'anno; interesse per paese e default (sostituisce il tetto provvisorio di 12 anni di entrate del debito volontario, `DEBT_CAP_YEARS` in `economy.ts`); crescita della popolazione | risparmio in pace delle grandi potenze fra 5 e 15% (dopo A2: Regno Unito 30%, Stati Uniti 43%, Germania 30%) |
 | ~~Guerra (01)~~ fatto (#40, esito sotto) | fuoco tecnologico; malattia e clima; rifornimento per km; occupazione dopo una sosta; assedi a contatore; artiglieria proporzionata | battaglie e perdite plausibili nelle guerre del rapporto |
 | ~~Intelligenza (02)~~ fatto (#38, esito sotto) | piano per gruppi con un obiettivo per fronte; guarnigioni; arruolamento a debito. Dopo B4: il Cile manda l'esercito sull'altopiano (Tarma), dove muore senza rifornimenti, e perde la Guerra del Pacifico nel 1881; con il Regno Unito in guerra coloniale pianificano anche i trenta Stati indiani (141 ms a turno contro 106) | nessun fronte sguarnito; Guerra del Pacifico verso il 1883 (l'ancora di Ancón c'è già, `War.resistance`); tempo del turno di nuovo vicino a `main` |
-| Coloniale (00) | guerra coloniale come campagna, con un fronte per coppia (passo 4 del verdetto); scadenze di verifica con cause registrate e il «regolamento» su Congo e coste 1884-86 (passo 5); Samori oggi diventa protettorato già nel 1882 | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-2 per seme), 0 fasi ripetute; Congo e Sudan compiuti (dopo B4: mai) |
+| Coloniale (00): **regolamento di Berlino fatto** (#43, esito sotto); **restano** guerra coloniale come campagna con un fronte per coppia (passo 4) e la riconquista del Sudan | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-3 per seme), 0 fasi ripetute; Sudan compiuto (dopo B4: mai) |
 | ~~Politica (05)~~ fatto (#41, esito sotto) | frequenza delle crisi per paese: troppe nei Paesi Bassi e in Belgio (legislatura di 2 anni), nessuna in Italia, Spagna (manca il turno) e Russia; Belgio col Congo −2,6 di stabilità (obiettivo meno di −2) | `scripts/sim/governi.mts`: governi per paese vicini a quelli storici (scheda B3, tabella delle misure) |
 | ~~Costruzione e ricerca (04)~~ fatto (#42, esito sotto) | IA che costruisce per valore, patti dell'IA, velocità legata alla massa economica, conoscenze del 1881 per paese; **rimandati** costi e tempi delle opere (dipendono dalle casse, area economia) e `provinceCapacity` (decisione sotto) | `scripts/sim/costruzione.mts` |
 
@@ -125,3 +125,17 @@ Misura: `scripts/sim/costruzione.mts` (nuovo; 19 anni, seme `regnum`, solo non g
 
 **Non fatto**: punti 11 (tecniche 1895-1912 e linea navale; lavoro grosso, fase D col mare), 12 (allineamento dei livelli seminati, per il resto di A2) e 14 (medicina tropicale nel coloniale, area coloniale).
 Traguardi coloniali invariati dopo le modifiche (Tunisi luglio 1881, Samori 1887; Congo e Sudan ancora «mai» nel seme `regnum`).
+
+## Esito dell'area coloniale, prima parte: il regolamento (ramo `bil/coloniale`, 7 dicembre 2026)
+
+| punto | com'è stato fatto |
+|---|---|
+| 5 (verdetto 00), regolamento su Congo e coste 1884-86 | `InterestSeed.settle` e `weeklySettlements` in `colonial.ts`: alla data (± 30 giorni per seme) le terre **senza padrone** dell'interesse passano all'attore, con evento («Conferenza di Berlino…»). Dati: `bel-congo` (26 febbraio 1885) e `fra-congo` (primavera 1885). Solo in modalità storica e mai per il giocatore. L'unica causa di rinvio è una guerra europea dell'attore, registrata una volta sola. I regni locali non si muovono (principio 1) |
+| soglia di completamento | per gli interessi con `settle` basta il 60% delle province (prima 80%): il resto sono regni locali, da prendere con trattato o campagna |
+
+**Perché serviva**: il Belgio non poteva arrivare in Congo, perché le spedizioni di terra hanno un percorso massimo di 80 giorni e non esistono trasporti navali; con 6 di urgenza e 6.000 milioni in cassa il Congo restava «mai». Il regolamento è l'ancora che decide l'azione senza dipendere dal mare.
+
+**Misura** (`traguardi.mts`, 4 semi): Congo compiuto in 4 semi su 4 (novembre 1884, febbraio 1885 ×3; prima: 1 su 4, nel 1898). Tunisi, Tel el-Kebir, Ancón e Samori invariati (Tunisi luglio-dicembre 1881 o aprile 1881, Samori 1887-1898); 10-15 guerre coloniali per seme, 0 paci senza condizioni in due semi, 1-3 negli altri.
+Test nuovo in `colonie.test.ts` (rinvio per guerra europea, una sola volta, regni locali intatti).
+
+**Sudan (non fatto)**: l'ancora `gbr-sudan` ha urgenza 6 ma non parte: la Gran Bretagna non ha truppe a tre passi dal confine mahdista. Contare le basi dei vassalli fa dichiarare la guerra, ma nel 1900 e senza avanzare. Serve la logistica della campagna (passo 4, fronte per coppia e trasporti): lavoro da Opus.

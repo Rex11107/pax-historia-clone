@@ -445,7 +445,8 @@ export function checkCompletions(w: World, sink: GameEvent[]) {
   }
   for (const seed of INTERESTS_1881) {
     if (c.done[seed.id] !== undefined || c.closed[seed.id] !== undefined || !s.nations[seed.nation]?.alive) continue;
-    if (progress(w, seed) < 0.8) continue;
+    // un regolamento assegna ciò che non ha padrone: il resto (i regni locali) si prende dopo, e la soglia è più bassa
+    if (progress(w, seed) < (seed.settle ? 0.6 : 0.8)) continue;
     c.done[seed.id] = s.day;
     c.admin[seed.id] ??= { culto: 'tolleranza', economia: seed.nation === s.player ? 'commercio' : 'concessioni', rappresentanza: 'notabili', integration: 0, resistance: 25 };
     emit(w, { type: 'colonial', nations: [seed.nation], text: `${The(w, seed.nation)} raggiunge un obiettivo coloniale: ${seed.name}.` }, sink);
@@ -771,10 +772,41 @@ function weeklyEgypt(w: World, sink: GameEvent[]) {
   }
 }
 
+/**
+ * Regolamenti internazionali (corte 00, principio 3): l'ancora decide l'azione, mai l'esito. Alla data (con ±30 giorni
+ * per seme) le terre senza padrone dell'interesse passano all'attore; i regni locali restano loro, e si prendono con
+ * un trattato o una campagna. L'unica causa di rinvio è una guerra europea dell'attore: si registra e si aspetta.
+ */
+function weeklySettlements(w: World, sink: GameEvent[]) {
+  const s = w.state, c = colonial(w);
+  if (mode(w) !== 'storico') return;
+  for (const seed of INTERESTS_1881) {
+    const st = seed.settle;
+    if (!st || seed.nation === s.player || c.done[seed.id] !== undefined || c.closed[seed.id] !== undefined || !s.nations[seed.nation]?.alive) continue;
+    const key = `${seed.nation}|${seed.id}|regolamento`;
+    if ((c.cooldown[key] ?? -1) >= SETTLED) continue;
+    if (s.day < (st.year - 1881) * 365 + (st.month - 1) * 30 + Math.round(rand(s.seed, 'regolamento', seed.id) * 60 - 30)) continue;
+    if (europeanWar(w, seed.nation)) {
+      if ((c.cooldown[key] ?? -1) < 0) { c.cooldown[key] = 0; emit(w, { type: 'colonial', nations: [seed.nation], text: `Il regolamento su ${seed.name} aspetta: ${the(w, seed.nation)} è in guerra in Europa.` }, sink); }
+      continue;
+    }
+    c.cooldown[key] = SETTLED;
+    const free = interestProvinces(w, seed).filter((p) => s.owner[p] === NOBODY);
+    if (!free.length) continue;
+    for (const p of free) { s.owner[p] = seed.nation; s.controller[p] = seed.nation; }
+    for (const u of s.units) if (u.nation !== seed.nation && free.includes(u.location)) relocate(w, u);
+    emit(w, { type: 'colonial', nations: [seed.nation], text: `${st.text}: ${free.length} province a ${the(w, seed.nation)}.` }, sink);
+  }
+  checkCompletions(w, sink);
+}
+/** Valore del raffreddamento che segna un regolamento già avvenuto. */
+const SETTLED = 1e9;
+
 /** Fine settimana. */
 export function weeklyColonial(w: World, sink: GameEvent[]) {
   colonial(w);
   weeklyEgypt(w, sink);
+  weeklySettlements(w, sink);
   checkCompletions(w, sink);
   weeklyDecisions(w, sink);
   weeklyAdmin(w, sink);

@@ -45,6 +45,10 @@ export interface InterestSeed {
   /** ancora storica (corte 00, principio 3: solo fatti quasi certi): nella finestra l'urgenza spinge anche la
    *  spedizione armata, e una via aperta non si raffredda. Decide l'azione, mai l'esito */
   anchor?: boolean;
+  /** regolamento internazionale (corte 00, principio 3: «Congo e coste 1884-86»): a questa data le potenze
+   *  riconoscono all'attore le terre senza padrone dell'interesse, se nessuna causa di partita lo impedisce
+   *  (una guerra europea dell'attore: allora aspetta). Solo in modalità storica e mai per il giocatore */
+  settle?: { year: number; month: number; text: string };
 }
 
 export const INTERESTS_1881: InterestSeed[] = [
@@ -66,7 +70,7 @@ export const INTERESTS_1881: InterestSeed[] = [
   // --- Francia ---
   { id: 'fra-tunisia', nation: 'FRA', stage: 1, name: 'Il protettorato di Tunisi', desc: 'Il trattato del Bardo (maggio 1881), con il pretesto dei Krumiri.', modern: ['TUN'], paths: ['protettorato', 'guerra'], weight: 1, window: [1881, 1882], excludes: ['ita-tunisia'], anchor: true },
   { id: 'fra-sudan', nation: 'FRA', stage: 1, name: 'Il Sudan francese', desc: 'Dal Senegal al Niger: Toucouleur, Timbuctù (1894), Samori (trattato di Bissandugu, marzo 1887; catturato nel settembre 1898).', modern: ['SEN', 'MLI', 'GIN', 'BFA', 'MRT'], paths: ['occupazione', 'guerra', 'protettorato'], weight: 0.9, window: [1881, 1900] },
-  { id: 'fra-congo', nation: 'FRA', stage: 1, name: 'Il Congo francese', desc: 'I trattati di Brazza con il Makoko dei Teke (1880) e l\'Ogooué.', modern: ['GAB', 'COG', 'CAF'], paths: ['protettorato', 'occupazione'], weight: 0.8, window: [1882, 1891] },
+  { id: 'fra-congo', nation: 'FRA', stage: 1, name: 'Il Congo francese', desc: 'I trattati di Brazza con il Makoko dei Teke (1880) e l\'Ogooué.', modern: ['GAB', 'COG', 'CAF'], paths: ['protettorato', 'occupazione'], weight: 0.8, window: [1882, 1891], settle: { year: 1885, month: 3, text: 'Convenzione franco-congolese (primavera 1885): riconosciuti i trattati di Brazza, la riva destra del fiume e l\'Ogooué restano alla Francia' } },
   { id: 'fra-obock', nation: 'FRA', stage: 1, name: 'Obock e Gibuti', desc: 'Comprata ai sultani dancali nel 1862, occupata dal 1884: lo scalo per l\'Indocina.', modern: ['DJI'], paths: ['protettorato', 'acquisto'], weight: 0.7, window: [1884, 1896] },
   { id: 'fra-madagascar', nation: 'FRA', stage: 1, name: 'Il Madagascar', desc: 'Protettorato dopo la guerra del 1883-85, annessione nel 1896.', modern: ['MDG'], paths: ['protettorato', 'guerra'], weight: 0.8, window: [1883, 1896] },
   { id: 'fra-guinea', nation: 'FRA', stage: 1, name: 'Costa d\'Avorio e Dahomey', desc: 'I banchi della costa, il trattato di Binger con Kong (1889) e il regno di Behanzin (1892-94).', modern: ['CIV', 'BEN'], paths: ['protettorato', 'guerra', 'occupazione'], weight: 0.75, window: [1889, 1894] },
@@ -101,7 +105,7 @@ export const INTERESTS_1881: InterestSeed[] = [
   { id: 'por-mappa-rosa', nation: 'POR', stage: 2, name: 'La mappa rosa', desc: 'Unire Angola e Mozambico; l\'ultimatum britannico del 1890 la chiude.', modern: ['ZMB', 'ZWE', 'MWI'], paths: ['occupazione', 'protettorato'], weight: 0.4, window: [1886, 1890], excludes: ['gbr-rodesia'] },
 
   // --- Belgio (Leopoldo II) ---
-  { id: 'bel-congo', nation: 'BEL', stage: 1, name: 'Lo Stato libero del Congo', desc: 'L\'Associazione internazionale di Leopoldo, riconosciuta una potenza alla volta (Stati Uniti aprile 1884, Germania novembre 1884) mentre a Berlino si discuteva di commercio e navigazione; lo Stato libero nasce nel luglio 1885.', modern: ['COD'], paths: ['occupazione', 'protettorato', 'guerra'], weight: 0.9, window: [1882, 1908], earliest: 1882 },
+  { id: 'bel-congo', nation: 'BEL', stage: 1, name: 'Lo Stato libero del Congo', desc: 'L\'Associazione internazionale di Leopoldo, riconosciuta una potenza alla volta (Stati Uniti aprile 1884, Germania novembre 1884) mentre a Berlino si discuteva di commercio e navigazione; lo Stato libero nasce nel luglio 1885.', modern: ['COD'], paths: ['occupazione', 'protettorato', 'guerra'], weight: 0.9, window: [1882, 1908], earliest: 1882, settle: { year: 1885, month: 2, text: 'Conferenza di Berlino (26 febbraio 1885): le potenze riconoscono i diritti di Leopoldo sul bacino del Congo; le terre senza padrone passano allo Stato libero' } },
   { id: 'bel-lado', nation: 'BEL', stage: 2, name: 'L\'enclave di Lado', desc: 'L\'affitto britannico sull\'Alto Nilo (1894-1910).', names: ['Lado', 'Equatoria'], paths: ['assenso', 'occupazione'], weight: 0.3, window: [1894, 1910], requires: ['bel-congo'] },
 
   // --- Spagna ---
