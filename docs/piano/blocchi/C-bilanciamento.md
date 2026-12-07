@@ -139,3 +139,12 @@ Traguardi coloniali invariati dopo le modifiche (Tunisi luglio 1881, Samori 1887
 Test nuovo in `colonie.test.ts` (rinvio per guerra europea, una sola volta, regni locali intatti).
 
 **Sudan (non fatto)**: l'ancora `gbr-sudan` ha urgenza 6 ma non parte: la Gran Bretagna non ha truppe a tre passi dal confine mahdista. Contare le basi dei vassalli fa dichiarare la guerra, ma nel 1900 e senza avanzare. Serve la logistica della campagna (passo 4, fronte per coppia e trasporti): lavoro da Opus.
+
+## Esito di H1, ministri fino al 1900 (ramo `dati/politica`, 7 dicembre 2026, parziale)
+
+| paese | esito |
+|---|---|
+| Italia | **fatto**: 5 ministri con fonte (Canevaro, San Marzano, Carcano per il governo Pelloux I; Mirri e Carmine per il Pelloux II). Nel 1899 ogni portafoglio ha almeno un candidato (test in `politica.test.ts`) |
+| Germania, Austria-Ungheria, Impero ottomano, Francia, Gran Bretagna, Russia, Spagna | **da fare**, in quest'ordine. Misura di partenza (senza vincolo di partito, limite superiore): nel 1899 Austria-Ungheria capo 0, esteri 0, guerra 0; Germania guerra, finanze, interno 0; Impero ottomano esteri, finanze, interno 0; Russia finanze 0; Spagna finanze 0 |
+
+Regola: nessun nome senza una fonte citata nello scrivere. Il tesoro non è un portafoglio a sé nel catalogo: va nelle finanze.

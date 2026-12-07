@@ -293,3 +293,24 @@ describe('fase C: politica', () => {
   });
 });
 
+
+describe('ministri fino al 1900 (H1, dati)', () => {
+  it('ogni ministro ha un partito che esiste nel suo paese (o nessuno), e anni in ordine', async () => {
+    const { MINISTERS } = await import('../src/scenario/ministers1881');
+    const { POLITICS } = await import('../src/scenario/politics1881');
+    for (const x of MINISTERS) {
+      expect(x.years[0], x.id).toBeLessThanOrEqual(x.years[1]);
+      if (x.party === null) continue;
+      const parties = POLITICS[x.nation]?.parties.map((p) => p.id) ?? [];
+      expect(parties, `${x.id}: partito «${x.party}» in ${x.nation}`).toContain(x.party);
+    }
+  });
+
+  it('l\'Italia ha un ministro per ogni portafoglio nel 1899, con il governo Pelloux', async () => {
+    const { MINISTERS } = await import('../src/scenario/ministers1881');
+    for (const o of ['esteri', 'guerra', 'finanze', 'interno'] as const) {
+      const n = MINISTERS.filter((x) => x.nation === 'ITA' && x.portfolios.includes(o) && 1899 >= x.years[0] && 1899 <= x.years[1]).length;
+      expect(n, `Italia 1899, ${o}`).toBeGreaterThan(0);
+    }
+  });
+});
