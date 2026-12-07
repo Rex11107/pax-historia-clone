@@ -196,6 +196,35 @@ describe('corte 00: ritardi, dati e posizioni', () => {
     expect(subjectOf(w, 'EGY')?.overlord).toBe('GBR');
   });
 
+  it('il regolamento di Berlino assegna al Belgio le terre senza padrone del Congo; con una guerra europea aspetta', () => {
+    const seed = INTERESTS_1881.find((x) => x.id === 'bel-congo')!;
+    const mineOf = (w: ReturnType<typeof newGame>) => C.interestProvinces(w, seed).filter((p) => w.state.owner[p] === 'BEL').length;
+    const w = newGame(MAP, 'SMR', 'b4-berlino');
+    const free = C.interestProvinces(w, seed).filter((p) => !w.state.owner[p]).length;
+    expect(free).toBeGreaterThan(15);
+    const step = (day: number, ev: unknown[] = []) => { w.state.day = day; C.weeklyColonial(w, ev as never); };
+    step(1000); // 1883: ancora niente
+    expect(mineOf(w)).toBe(0);
+    // la guerra in Europa è una causa di rinvio, registrata una volta sola
+    declareWar(w, 'BEL', 'NED', 'prova');
+    const ev: { text?: string }[] = [];
+    step(1600, ev); step(1607, ev);
+    expect(mineOf(w)).toBe(0);
+    expect(ev.filter((e) => e.text?.includes('aspetta')).length).toBe(1);
+    w.state.wars = w.state.wars.filter((x) => !x.attackers.includes('BEL'));
+    const done: { text?: string }[] = [];
+    step(1700, done);
+    expect(mineOf(w)).toBeGreaterThanOrEqual(free);
+    expect(done.some((e) => e.text?.includes('Berlino'))).toBe(true);
+    // i regni locali restano loro: il regolamento non muove ciò che ha un padrone
+    const local = C.interestProvinces(w, seed).filter((p) => w.state.owner[p] && w.state.owner[p] !== 'BEL');
+    expect(local.length).toBeGreaterThan(0);
+    // una volta sola
+    const again: { text?: string }[] = [];
+    step(1800, again);
+    expect(again.some((e) => e.text?.includes('Berlino'))).toBe(false);
+  });
+
   it('il Bogos passa all\'Etiopia col trattato Hewett e non è in liquidazione', () => {
     const w = newGame(MAP, 'ITA', 'b4-bogos');
     const step = (day: number) => { w.state.day = day; C.weeklyColonial(w, []); };
