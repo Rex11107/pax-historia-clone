@@ -1,4 +1,4 @@
-// Ministri storici delle grandi potenze (1881-1890 circa), con effetti di gioco fondati su ciò che fecero.
+// Ministri storici delle grandi potenze (1881-1900 circa), con effetti di gioco fondati su ciò che fecero.
 // `party` = id del partito o della fazione in `politics1881.ts`; null = tecnico, militare o funzionario
 // della Corona (nominabile con qualunque governo). `years` = anni in cui può servire (fino alla morte
 // o al ritiro). I capi di governo hanno il portafoglio "capo": i loro effetti valgono quando guidano il governo.
@@ -48,6 +48,14 @@ export const MINISTERS: MinisterSeed[] = [
   m('nicotera', 'ITA', 'Giovanni Nicotera', 'sinistra', ['interno'], [1881, 1894], { stability: 2, confidence: -2 }, 'Ministro di polizia dalla mano pesante, inviso a molti.'),
   m('bertani', 'ITA', 'Agostino Bertani', 'estrema', ['capo', 'interno'], [1881, 1886], { stability: -1, income: 1.01, relations: { AUH: -0.2 } }, 'Il medico dell\'inchiesta agraria: riforme sociali, irredentismo.'),
   m('cavallotti', 'ITA', 'Felice Cavallotti', 'estrema', ['capo'], [1881, 1898], { stability: -2, relations: { AUH: -0.3, FRA: 0.15 } }, 'Il bardo della democrazia, radicale e irredentista.'),
+
+  // --- Italia, 1898-1900 (H1.1; fonti: voci «First Pelloux government», «Second Pelloux government», «Pelloux I Cabinet»,
+  // «Fifth di Rudinì government» su Wikipedia; governi Pelloux I e II) ---
+  m('canevaro', 'ITA', 'Felice Napoleone Canevaro', null, ['esteri'], [1898, 1899], {}, 'Ammiraglio e senatore; agli Esteri nel governo Pelloux I (1898-1899), nel pieno della questione abissina.'),
+  m('sanmarzano', 'ITA', 'Alessandro Asinari di San Marzano', null, ['guerra'], [1898, 1899], {}, 'Generale; alla Guerra nel governo Pelloux I (1898-1899).'),
+  m('carcano', 'ITA', 'Paolo Carcano', 'sinistra', ['finanze'], [1898, 1899], {}, 'Deputato della Sinistra; alle Finanze nel governo Pelloux I (1898-1899).'),
+  m('mirri', 'ITA', 'Giuseppe Mirri', null, ['guerra'], [1899, 1900], {}, 'Generale; alla Guerra nel governo Pelloux II (1899-1900).'),
+  m('carmine', 'ITA', 'Pietro Carmine', 'destra', ['finanze'], [1899, 1901], {}, 'Ingegnere e deputato della Destra; alle Finanze nel governo Pelloux II (1899-1900).'),
 
   // --- Francia ---
   m('ferry', 'FRA', 'Jules Ferry', 'opportunisti', ['capo', 'esteri'], [1881, 1893], { upkeep: 1.03, stability: -1, relations: { ITA: -0.2, GBR: -0.1, GER: 0.1 } }, 'Scuola laica e grandi conquiste coloniali (Tunisia, Tonchino); ostile ai clericali.'),
