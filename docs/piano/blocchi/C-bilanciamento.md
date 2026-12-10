@@ -148,3 +148,12 @@ Test nuovo in `colonie.test.ts` (rinvio per guerra europea, una sola volta, regn
 | Germania, Austria-Ungheria, Impero ottomano, Francia, Gran Bretagna, Russia, Spagna | **da fare**, in quest'ordine. Misura di partenza (senza vincolo di partito, limite superiore): nel 1899 Austria-Ungheria capo 0, esteri 0, guerra 0; Germania guerra, finanze, interno 0; Impero ottomano esteri, finanze, interno 0; Russia finanze 0; Spagna finanze 0 |
 
 Regola: nessun nome senza una fonte citata nello scrivere. Il tesoro non è un portafoglio a sé nel catalogo: va nelle finanze.
+
+## Esito di H2 e H3 (ramo `dati/politica`, parziale)
+
+| passo | esito |
+|---|---|
+| H2, Germania | **fatto** (commit `5d6cd7c`): Helldorff 1876-1892 e Manteuffel 1892-1911 (conservatori), Windthorst 1874-1891 (Zentrum), Bennigsen 1880-1897 (inizio approssimato), Bebel 1892-1913, Richter 1893-1906. Test: nel 1899 Manteuffel, Bebel e Richter sono attivi, Windthorst no |
+| H2, resto dei leader | **da fare**: circa 39 leader senza date (NED, BEL, DEN, SWE, SWI, GRE, ROM, SER, BUL, EGY, TUN, POR, AUH, TUR, SPA). Restano da trovare il successore olandese del 1899 e la fine del mandato di Ballestrem allo Zentrum |
+| H3, Svezia e Cisleitania | **bloccato**: le fonti confermano il Venstre norvegese dello Storting (Sverdrup, 1884) e il Partito dell'Indipendenza ungherese (Mocsáry), ma non hanno dato un'opposizione svedese o cisleitana da usare come id nuovo. Passo da fare con Sonnet, insieme alla misura `governi.mts` |
+| H4, nomi delle province | **da fare**: proposta in `docs/dati/nomi-province.csv`, nessuna modifica alla mappa |
