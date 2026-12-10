@@ -313,4 +313,13 @@ describe('ministri fino al 1900 (H1, dati)', () => {
       expect(n, `Italia 1899, ${o}`).toBeGreaterThan(0);
     }
   });
+
+  it('capi di partito tedeschi: date con fonte (H2); nel 1899 conservatori, SPD e progressisti hanno un capo attivo', async () => {
+    const { LEADER_YEARS } = await import('../src/scenario/politics1881');
+    const active = (k: string, y: number) => LEADER_YEARS[k] && y >= LEADER_YEARS[k][0] && y <= LEADER_YEARS[k][1];
+    expect(active('GER:Otto von Manteuffel', 1899)).toBe(true);
+    expect(active('GER:August Bebel', 1899)).toBe(true);
+    expect(active('GER:Eugen Richter', 1899)).toBe(true);
+    expect(active('GER:Ludwig Windthorst', 1899)).toBe(false); // morto nel 1891
+  });
 });

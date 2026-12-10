@@ -69,6 +69,14 @@ const p = (id: string, name: string, program: Program, axis: number, leaders: st
  * nomi che non stanno in nessuna delle due tabelle si considerano attivi per dieci anni, fino al 1890.
  */
 export const LEADER_YEARS: Record<string, [number, number]> = {
+  // Germania (H2, fonti: Wikipedia, voci dei presidenti dei partiti; Deutsche Biographie; DHM Lemo; KAS)
+  'GER:Ludwig Windthorst': [1874, 1891], // capo del Zentrum dal 1874, morto il 14 marzo 1891
+  'GER:Otto von Helldorff': [1876, 1892], // presidente dei conservatori 1876-1892 (Wikipedia, «German Conservative Party»)
+  'GER:Otto von Manteuffel': [1892, 1911], // presidente dei conservatori 1892-1911 (stessa fonte)
+  'GER:Rudolf von Bennigsen': [1880, 1897], // ritirato dalla vita pubblica nel 1897 (Britannica); l'inizio è approssimato
+  'GER:August Bebel': [1892, 1913], // presidente della SPD dal 1892, morto il 13 agosto 1913
+  'GER:Eugen Richter': [1893, 1906], // capo della Freisinnige Volkspartei dal 1893, morto il 10 marzo 1906
+
   // Stati Uniti: anni della candidatura o della presidenza (Biographical Directory of the U.S. Congress; presidenze)
   'USA:James A. Garfield': [1881, 1881], // presidente dal 4 marzo, ucciso il 19 settembre 1881
   'USA:Chester A. Arthur': [1881, 1884], // presidente fino al 4 marzo 1885, non ricandidato
@@ -147,7 +155,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   GER: {
     regime: 'constitutional', crown: true, fixedHead: true, election: [1881, 10, 27], term: 3,
     parties: [
-      p('conservatori', 'Conservatori', 'conservatore', 1.5, ['Otto von Helldorff'], 29),
+      p('conservatori', 'Conservatori', 'conservatore', 1.5, ['Otto von Helldorff', 'Otto von Manteuffel'], 29),
       p('nazionalliberali', 'Nazionalliberali', 'liberale', 0.3, ['Rudolf von Bennigsen'], 25),
       p('zentrum', 'Zentrum cattolico', 'clericale', 0.8, ['Ludwig Windthorst'], 24),
       p('progressisti', 'Liberali progressisti', 'radicale', -1, ['Eugen Richter'], 7),
