@@ -322,4 +322,34 @@ describe('ministri fino al 1900 (H1, dati)', () => {
     expect(active('GER:Eugen Richter', 1899)).toBe(true);
     expect(active('GER:Ludwig Windthorst', 1899)).toBe(false); // morto nel 1891
   });
+
+  it('capi di partito dopo il 1890: nel 1899 ogni partito dei paesi in scope ha un capo attivo, salvo le lacune note', async () => {
+    const { POLITICS, LEADER_YEARS } = await import('../src/scenario/politics1881');
+    const { MINISTERS } = await import('../src/scenario/ministers1881');
+    // lacune senza fonte per un successore nel 1899 (H2, vedi C-bilanciamento.md): la lista deve restringersi, non allargarsi
+    const OPEN = [
+      'ITA:estrema', // Cavallotti ucciso nel 1898, nessun successore trovato
+      'RUS:riformisti', // Loris-Melikov morto nel 1888
+      'AUH:liberali', // Herbst, nessun successore trovato
+      'TUR:costituzionalisti', // Midhat morto nel 1884
+      'NED:conservatori', // Jan Heemskerk morto nel 1897, nessun successore trovato
+      'SWE:ministeriali', // De Geer morto nel 1896 (H3 in corso)
+      'SWE:venstre', // venstre norvegese, non svedese: H3
+      'USA:greenback', // partito greenback fuori dalla scena dopo il 1892
+    ];
+    const scope = ['GBR', 'GER', 'ITA', 'FRA', 'SPA', 'RUS', 'AUH', 'TUR', 'NED', 'BEL', 'SWE', 'USA'];
+    const gaps: string[] = [];
+    for (const tag of scope) {
+      for (const party of POLITICS[tag as keyof typeof POLITICS].parties) {
+        const ok = party.leaders.some((name) => {
+          if (!name || name[0] === name[0].toLowerCase()) return true; // «un notabile»: nessun nome da datare
+          const sheet = MINISTERS.find((x) => x.nation === tag && x.name === name);
+          const y = sheet?.years ?? LEADER_YEARS[`${tag}:${name}`] ?? [1881, 1890];
+          return 1899 >= y[0] && 1899 <= y[1];
+        });
+        if (!ok) gaps.push(`${tag}:${party.id}`);
+      }
+    }
+    expect(gaps.sort()).toEqual([...OPEN].sort());
+  });
 });
