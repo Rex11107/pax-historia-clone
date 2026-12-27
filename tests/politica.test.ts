@@ -124,13 +124,18 @@ describe('politica che conta (corte 05)', () => {
     // la Corona tedesca sceglie un cancelliere con scheda: dopo Bismarck (1890) Caprivi, poi Hohenlohe
     expect(P.politicsOf(w, 'GER')!.head).toBe('Chlodwig zu Hohenlohe-Schillingsfürst');
     expect(sink.some((e) => e.type === 'government' && /lascia la guida/.test(e.text))).toBe(true);
-    // un partito senza capi attivi ha un notabile, non un segnaposto
     const ita = P.politicsOf(w, 'ITA')!;
     ita.gov = ['estrema'];
     s.day = at(1899, 6, 1);
     ita.head = 'Agostino Bertani';
     P.weeklyPolitics(w, []);
-    expect(ita.head).toMatch(/notabile|Cavallotti/);
+    expect(ita.head).toBe('Ettore Sacchi'); // succede a Cavallotti, ucciso nel 1898
+    // un partito senza capi attivi ha un notabile, non un segnaposto
+    const ned = P.politicsOf(w, 'NED')!;
+    ned.gov = ['conservatori'];
+    ned.head = 'Jan Heemskerk';
+    P.weeklyPolitics(w, []);
+    expect(ned.head).toMatch(/notabile/);
   });
 
   it('la stabilità pesa su entrate e leva; sotto 30 i disordini (capo 1)', async () => {
@@ -306,12 +311,19 @@ describe('ministri fino al 1900 (H1, dati)', () => {
     }
   });
 
-  it('l\'Italia ha un ministro per ogni portafoglio nel 1899, con il governo Pelloux', async () => {
+  it('nel 1899 ogni grande potenza ha un ministro per ogni portafoglio, con il governo storico di quell\'anno', async () => {
     const { MINISTERS } = await import('../src/scenario/ministers1881');
-    for (const o of ['esteri', 'guerra', 'finanze', 'interno'] as const) {
-      const n = MINISTERS.filter((x) => x.nation === 'ITA' && x.portfolios.includes(o) && 1899 >= x.years[0] && 1899 <= x.years[1]).length;
-      expect(n, `Italia 1899, ${o}`).toBeGreaterThan(0);
+    const GOV = { ITA: ['destra', 'sinistra'], FRA: ['opportunisti', 'radicali'], GBR: ['conservatori'], GER: ['conservatori', 'nazionalliberali'], AUH: ['anello'], RUS: ['reazionari'], TUR: ['palazzo'], SPA: ['conservatori'] } as const;
+    const gaps: string[] = [];
+    for (const [tag, gov] of Object.entries(GOV)) {
+      for (const o of ['esteri', 'guerra', 'finanze', 'interno'] as const) {
+        const ok = MINISTERS.some((x) => x.nation === tag && x.portfolios.includes(o) && 1899 >= x.years[0] && 1899 <= x.years[1]
+          && (!x.party || (gov as readonly string[]).includes(x.party)));
+        if (!ok) gaps.push(`${tag}:${o}`);
+      }
     }
+    // posti ancora senza un nome con fonte (vedi C-bilanciamento.md): la lista deve restringersi, non allargarsi
+    expect(gaps).toEqual(['FRA:guerra', 'GBR:guerra', 'RUS:esteri', 'TUR:finanze', 'SPA:esteri']);
   });
 
   it('capi di partito tedeschi: date con fonte (H2); nel 1899 conservatori, SPD e progressisti hanno un capo attivo', async () => {
@@ -326,15 +338,9 @@ describe('ministri fino al 1900 (H1, dati)', () => {
   it('capi di partito dopo il 1890: nel 1899 ogni partito dei paesi in scope ha un capo attivo, salvo le lacune note', async () => {
     const { POLITICS, LEADER_YEARS } = await import('../src/scenario/politics1881');
     const { MINISTERS } = await import('../src/scenario/ministers1881');
-    // lacune senza fonte per un successore nel 1899 (H2, vedi C-bilanciamento.md): la lista deve restringersi, non allargarsi
+    // lacune storiche: i due partiti sono scomparsi prima del 1899 (vedi C-bilanciamento.md); la lista non deve allargarsi
     const OPEN = [
-      'ITA:estrema', // Cavallotti ucciso nel 1898, nessun successore trovato
-      'RUS:riformisti', // Loris-Melikov morto nel 1888
-      'AUH:liberali', // Herbst, nessun successore trovato
-      'TUR:costituzionalisti', // Midhat morto nel 1884
-      'NED:conservatori', // Jan Heemskerk morto nel 1897, nessun successore trovato
-      'SWE:ministeriali', // De Geer morto nel 1896 (H3 in corso)
-      'SWE:venstre', // venstre norvegese, non svedese: H3
+      'NED:conservatori', // Jan Heemskerk morto nel 1897, nessun successore
       'USA:greenback', // partito greenback fuori dalla scena dopo il 1892
     ];
     const scope = ['GBR', 'GER', 'ITA', 'FRA', 'SPA', 'RUS', 'AUH', 'TUR', 'NED', 'BEL', 'SWE', 'USA'];

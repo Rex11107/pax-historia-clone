@@ -145,17 +145,28 @@ Test nuovo in `colonie.test.ts` (rinvio per guerra europea, una sola volta, regn
 | paese | esito |
 |---|---|
 | Italia | **fatto**: 5 ministri con fonte (Canevaro, San Marzano, Carcano per il governo Pelloux I; Mirri e Carmine per il Pelloux II). Nel 1899 ogni portafoglio ha almeno un candidato (test in `politica.test.ts`) |
-| Germania, Austria-Ungheria, Impero ottomano, Francia, Gran Bretagna, Russia, Spagna | **da fare**, in quest'ordine. Misura di partenza (senza vincolo di partito, limite superiore): nel 1899 Austria-Ungheria capo 0, esteri 0, guerra 0; Germania guerra, finanze, interno 0; Impero ottomano esteri, finanze, interno 0; Russia finanze 0; Spagna finanze 0 |
+| Germania, Austria-Ungheria, Impero ottomano, Russia, Spagna | **fatto in parte** (ramo `dati/politica-2`): Goßler, Thielmann, Posadowsky (GER); Gołuchowski, Krieghammer, Thun (AUH); Tevfik, Memduh (TUR); Vitte, Goremykin (RUS); Villaverde (SPA). Effetti lasciati vuoti: nessun fatto di gioco stimato senza verifica |
+| posti ancora vuoti nel 1899 | **da fare**, con il governo storico: Guerra in Francia e Gran Bretagna, Esteri in Russia e Spagna, Finanze nell'Impero ottomano. L'elenco è nel test di `politica.test.ts` |
 
 Regola: nessun nome senza una fonte citata nello scrivere. Il tesoro non è un portafoglio a sé nel catalogo: va nelle finanze.
 
-## Esito di H2 e H3 (ramo `dati/politica`, parziale)
+## Esito di H2 e H3 (rami `dati/politica` e `dati/politica-2`)
 
 | passo | esito |
 |---|---|
 | H2, Germania | **fatto** (commit `5d6cd7c`): Helldorff 1876-1892 e Manteuffel 1892-1911 (conservatori), Windthorst 1874-1891 (Zentrum), Bennigsen 1880-1897 (inizio approssimato), Bebel 1892-1913, Richter 1893-1906. Test: nel 1899 Manteuffel, Bebel e Richter sono attivi, Windthorst no |
-| H2, resto dei leader | **fatto** (ramo `dati/politica-2`): date con fonte per Justh, Carlos di Borbone, Castelar, Frère-Orban, Janson, Kuyper, Schaepman, Posse, De Geer, Estrup, Deligiannis, Trikoupis, Brătianu, Catargiu, Pašić, Karavelov, Tsankov, Stoilov, Riyad Pascià, Ballestrem, Bassermann, Badeni, Redmond, Cavallotti. Il Deligiorgis del catalogo risulta morto nel 1879 e ha un successore. Il test `politica.test.ts` controlla che nel 1899 ogni partito dei paesi in scope abbia un capo attivo, salvo otto lacune dichiarate (sotto) |
-| H2, lacune aperte | ITA estrema (Cavallotti ucciso nel 1898); RUS riformisti (Loris-Melikov morto nel 1888); AUH liberali (Herbst, nessun successore); TUR costituzionalisti (Midhat morto nel 1884); NED conservatori (Jan Heemskerk morto nel 1897); SWE ministeriali (De Geer morto nel 1896) e venstre (H3); USA greenback. **Dati da verificare**: Tunisi, il bey del 1881 è Muhammad III as-Sadiq (1859-1882), non «Mustafa ibn Ismail»; il nome Johan Heemskerk nel catalogo sembra essere Jan Heemskerk |
-| H2, misura | `governi.mts`: rispetto al codice di partenza cambia solo il Belgio, da 5 a 6 governi (nuovo capo liberale Janson). Il limite del blocco per il Belgio è 4-5: **fuori banda**, per la regola del passo si lascia a Sonnet. Germania: 2 governi e 32 crisi, uguale al codice di partenza (anomalia già presente, non toccata) |
-| H3, Svezia e Cisleitania | **bloccato**: le fonti confermano il Venstre norvegese dello Storting (Sverdrup, 1884) e il Partito dell'Indipendenza ungherese (Mocsáry), ma non hanno dato un'opposizione svedese o cisleitana da usare come id nuovo. Passo da fare con Sonnet, insieme alla misura `governi.mts` |
+| H2, resto dei leader | **fatto** (ramo `dati/politica-2`): date con fonte per Justh, Carlos di Borbone, Castelar, Frère-Orban, Janson, Kuyper, Schaepman, Posse, De Geer, Estrup, Deligiannis, Trikoupis, Brătianu, Catargiu, Pašić, Karavelov, Tsankov, Stoilov, Riyad Pascià, Ballestrem, Bassermann, Badeni, Redmond, Cavallotti. Il Deligiorgis del catalogo risulta morto nel 1879 e ha un successore. Il test `politica.test.ts` controlla che nel 1899 ogni partito dei paesi in scope abbia un capo attivo, salvo due lacune storiche (sotto) |
+| H2, lacune | restano solo due, storiche: i conservatori olandesi e il partito greenback non esistono più nel 1899. Aggiunti i successori: Sacchi, Vitte, Groß, Ahmed Rıza, Boström, Khaznadar e Bouattour (Tunisi) |
+| H2, misura | `governi.mts`: rispetto al codice di partenza cambia solo il Belgio, da 5 a 6 governi (nuovo capo liberale Janson). Il limite del blocco per il Belgio è 4-5: **fuori banda**, accettato il 27 dicembre perché Janson ha una fonte. Germania: 2 governi e 32 crisi, uguale al codice di partenza (anomalia già presente, non toccata) |
+| H3, Svezia | **fatto**: al posto del Venstre norvegese ci sono i «Liberali» del Riksdag con Adolf Hedin. Nel 1881 non c'era un partito liberale organizzato: il nome e la quota (10) sono una semplificazione |
+| H3, Cisleitania | **fatto**: al posto degli indipendentisti magiari ci sono i «Nazionalisti tedeschi» (Schönerer, poi Steinwender). La quota (12) è quella di prima, non storica |
+| H3, misura `governi.mts` (semi `regnum` e `b`) | Svezia da 2 a 3 governi (`regnum`), 2 invariato (`b`); Tunisia da 1 a 2; gli altri conteggi invariati |
 | H4, nomi delle province | **da fare**: proposta in `docs/dati/nomi-province.csv`, nessuna modifica alla mappa |
+
+Dati ricontrollati il 27 dicembre 2026:
+
+- Tunisi: «Mustafa ibn Ismail» è corretto al 1° gennaio 1881 (primo ministro dal 1878 al 12 settembre 1881). Mancavano solo gli anni e i successori.
+- Paesi Bassi: il nome è Jan Heemskerk, non Johan.
+- Belgio: resta Paul Janson. I governi sono 6, uno sopra la banda 4-5 del blocco.
+- Ancora dubbio: in Svezia Arvid Posse risulta attivo fino alla morte (1901) e può tornare capo nel 1899; gli anni della sua carriera politica vanno verificati.
+

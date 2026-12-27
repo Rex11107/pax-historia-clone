@@ -104,6 +104,10 @@ export const MINISTERS: MinisterSeed[] = [
   m('scholz', 'GER', 'Adolf von Scholz', null, ['finanze'], [1881, 1890], { income: 1.02 }, 'Tesoro del Reich, poi Finanze prussiane: dazi protettivi.'),
   m('boetticher', 'GER', 'Karl Heinrich von Boetticher', null, ['interno'], [1881, 1897], { stability: 2, income: 0.99 }, 'Le assicurazioni sociali (malattia 1883, infortuni 1884).'),
   m('puttkamer', 'GER', 'Robert von Puttkamer', 'conservatori', ['interno'], [1881, 1888], { stability: 2, confidence: -1 }, 'Leggi antisocialiste applicate con durezza.'),
+  // 1891-1900 (H1.1; fonti: Wikipedia, voci di Goßler, Posadowsky-Wehner e Thielmann)
+  m('gossler', 'GER', 'Heinrich von Goßler', null, ['guerra'], [1896, 1903], {}, 'Generale, ministro prussiano della Guerra dal 1896 al 1903.'),
+  m('thielmann', 'GER', 'Max von Thielmann', null, ['finanze'], [1897, 1903], {}, 'Segretario di Stato al Tesoro del Reich dal 1897.'),
+  m('posadowsky', 'GER', 'Arthur von Posadowsky-Wehner', null, ['interno'], [1897, 1907], {}, 'Segretario di Stato all\'Interno del Reich e vicecancelliere (1897-1907).'),
 
   // --- Austria-Ungheria ---
   m('taaffe', 'AUH', 'Eduard Taaffe', 'anello', ['capo', 'interno'], [1881, 1895], { stability: 2, confidence: 3 }, '"Tenere tutte le nazionalità in uno stato di moderata insoddisfazione".'),
@@ -115,6 +119,10 @@ export const MINISTERS: MinisterSeed[] = [
   m('szlavy', 'AUH', 'József Szlávy', null, ['finanze'], [1881, 1882], {}, 'Ministro delle Finanze comune fino al 1882.'),
   m('kallay', 'AUH', 'Benjámin Kállay', null, ['finanze'], [1882, 1903], { income: 1.02, stability: 1 }, 'Amministra la Bosnia-Erzegovina per vent\'anni.'),
   m('tisza', 'AUH', 'Kálmán Tisza', null, ['interno'], [1881, 1902], { stability: 2, confidence: 2 }, 'Presidente del Consiglio ungherese (1875-90): il compromesso tenuto in piedi.'),
+  // 1891-1900 (H1.1; fonti: Wikipedia, liste dei ministri austro-ungarici e voci biografiche)
+  m('goluchowski', 'AUH', 'Agenor Gołuchowski', null, ['esteri'], [1895, 1906], {}, 'Ministro degli Esteri comune dal 1895 al 1906.'),
+  m('krieghammer', 'AUH', 'Edmund von Krieghammer', null, ['guerra'], [1893, 1902], {}, 'Ministro della Guerra comune dal 1893 al 1902.'),
+  m('thun', 'AUH', 'Franz von Thun', 'anello', ['capo'], [1898, 1899], {}, 'Presidente del Consiglio austriaco dal marzo 1898 all’ottobre 1899.'),
 
   // --- Russia ---
   m('lorismelikov', 'RUS', 'Michail Loris-Melikov', 'riformisti', ['capo', 'interno'], [1881, 1888], { stability: 1, rail: 0.02, confidence: 2 }, 'La "dittatura del cuore": progetto di consultazione dei zemstvo.'),
@@ -128,12 +136,18 @@ export const MINISTERS: MinisterSeed[] = [
   m('abaza', 'RUS', 'Aleksandr Abaza', 'riformisti', ['finanze'], [1881, 1895], { stability: 1, income: 0.99 }, 'Abolisce l\'imposta sul sale (1880).'),
   m('bunge', 'RUS', 'Nikolaj Bunge', 'riformisti', ['finanze'], [1881, 1895], { stability: 2, income: 0.98 }, 'Abolisce la capitazione, prime leggi sulle fabbriche.'),
   m('vysnegradskij', 'RUS', 'Ivan Vyšnegradskij', null, ['finanze'], [1883, 1895], { income: 1.05, stability: -2 }, '"Non mangeremo, ma esporteremo": pareggio a spese delle campagne.'),
+  // 1891-1900 (H1.1; fonti: Wikipedia, voci di Witte e Goremykin)
+  m('witte', 'RUS', 'Sergej Vitte', null, ['finanze'], [1892, 1903], {}, 'Alle Finanze dal 1892 al 1903: industria, ferrovie, gold standard.'),
+  m('goremykin', 'RUS', 'Ivan Goremykin', null, ['interno'], [1895, 1899], {}, 'Ministro dell\'Interno dal 1895 al 1899.'),
 
   // --- Impero ottomano ---
   m('said', 'TUR', 'Küçük Said Pascià', 'palazzo', ['capo'], [1881, 1914], { income: 1.02 }, 'Gran visir riformatore delle finanze e delle scuole.'),
   m('kamil', 'TUR', 'Kâmil Pascià', 'palazzo', ['capo'], [1881, 1913], { relations: { GBR: 0.2 } }, 'Gran visir anglofilo (1885-91).'),
   m('midhat', 'TUR', 'Midhat Pascià', 'costituzionalisti', ['capo'], [1881, 1883], { rail: 0.03, stability: -1, confidence: -2 }, 'Il padre della costituzione del 1876, inviso al sultano.'),
   m('osman', 'TUR', 'Gazi Osman Pascià', 'palazzo', ['guerra'], [1881, 1900], { quality: 1.04, exhaustion: 0.9 }, 'L\'eroe di Plevna, ministro della Guerra.'),
+  // 1891-1900 (H1.1; fonti: Wikipedia, voce di Tevfik Pascià; Ottoman Historians, voce di Mehmed Memduh)
+  m('tevfik', 'TUR', 'Ahmed Tevfik Pascià', null, ['esteri'], [1895, 1909], {}, 'Ministro degli Esteri dal 1895 al 1909.'),
+  m('memduh', 'TUR', 'Mehmed Memduh Pascià', null, ['interno'], [1895, 1908], {}, 'Ministro dell\'Interno dal 1895 al 1908.'),
 
   // --- Spagna ---
   m('canovas', 'SPA', 'Antonio Cánovas del Castillo', 'conservatori', ['capo'], [1881, 1897], { stability: 2, confidence: 2 }, 'L\'architetto della Restaurazione e del turno.'),
@@ -144,6 +158,8 @@ export const MINISTERS: MinisterSeed[] = [
   m('cosgayon', 'SPA', 'Fernando Cos-Gayón', 'conservatori', ['finanze'], [1881, 1898], { income: 1.01 }, 'Ministro dell\'Hacienda conservatore.'),
   m('vegadearmijo', 'SPA', 'Marchese della Vega de Armijo', 'fusionisti', ['esteri'], [1881, 1908], { relations: { FRA: 0.1 } }, 'Ministro di Stato dei governi Sagasta.'),
   m('romerorobledo', 'SPA', 'Francisco Romero Robledo', 'conservatori', ['interno'], [1881, 1906], { confidence: 3, stability: -1 }, 'Il "gran elector": maestro delle elezioni pilotate.'),
+  // 1891-1900 (H1.1; fonti: Real Academia Española; Biografías y Vidas)
+  m('villaverde', 'SPA', 'Raimundo Fernández Villaverde', 'conservatori', ['finanze'], [1899, 1905], {}, 'Alle Finanze nel governo Silvela (1899-1900): risana i conti dopo la guerra del 1898.'),
 ];
 
 /** Gabinetto storico al 1° gennaio 1881. */
