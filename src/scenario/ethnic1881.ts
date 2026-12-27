@@ -86,7 +86,8 @@ export const ETHNICITIES: Record<string, Ethnicity> = {
 /** Popoli "propri" di ogni Stato (pieni) e popoli regionali (contano a metà come estranei). */
 export const STATE_PEOPLES: Record<Tag, { own: string[]; regional?: string[] }> = {
   ITA: { own: ['italiani'] }, FRA: { own: ['francesi'], regional: ['bretoni', 'corsi'] }, GER: { own: ['tedeschi'], regional: ['frisoni'] },
-  AUH: { own: ['tedeschi', 'magiari'] }, GBR: { own: ['inglesi', 'scozzesi', 'gallesi'], regional: ['maltesi'] },
+  // i polacchi di Galizia, autonoma e leale a Vienna, pesano la metà (corte 05, voce 13)
+  AUH: { own: ['tedeschi', 'magiari'], regional: ['polacchi'] }, GBR: { own: ['inglesi', 'scozzesi', 'gallesi'], regional: ['maltesi'] },
   SPA: { own: ['spagnoli'], regional: ['catalani', 'baschi', 'galiziani'] }, POR: { own: ['portoghesi'] }, NED: { own: ['olandesi'], regional: ['frisoni'] },
   BEL: { own: ['fiamminghi', 'valloni'] }, LUX: { own: ['lussemburghesi'] }, SWI: { own: ['svizzeri'] }, DEN: { own: ['danesi'] }, SWE: { own: ['svedesi', 'norvegesi'], regional: ['sami'] },
   RUS: { own: ['russi'], regional: ['ucraini', 'bielorussi'] }, TUR: { own: ['turchi'], regional: ['arabi', 'curdi', 'turcomanni', 'lazi'] },

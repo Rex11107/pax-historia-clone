@@ -171,3 +171,18 @@ Dati ricontrollati il 27 dicembre 2026:
 - Svezia: Arvid Posse è primo ministro solo dal 1880 al 1883 (morto nel 1901): prima il gioco lo teneva capo fino alla morte. Corretto. Il Lantmanna nel 1899 è guidato da Boström.
 - Paesi Bassi: i conservatori restano senza capo nel 1899 (Jan Heemskerk morto nel 1897, nessun successore trovato).
 
+## Esito di politica, seconda parte: voto e nazionalità (ramo `bil/politica-voto`, 28 dicembre 2026)
+
+| punto del verdetto 05 | com'è stato fatto |
+|---|---|
+| 12, ancoraggi | `anchor` in `politics1881.ts`: il primo voto del 1881 (Germania, Francia, Spagna) e del 1882 (Italia) va per il 70% verso il risultato storico (`ANCHOR_WEIGHT`), anche per la nazione del giocatore. Paesi Bassi e Belgio non ne hanno |
+| 12, tendenze | i partiti `socialista` crescono con industria e anni (fino a +20 sul bersaglio). Oggi l'unico è la SPD |
+| 13, partiti nazionali | `peoples` sul partito (Home Rule: irlandesi; minoranze tedesche: polacchi, alsaziani, danesi): il consenso segue gli abitanti di quel popolo ancora governati, più censura, tasse alte, mobilitazione, stanchezza |
+| 13, popolo e Stato | per l'Austria i polacchi pesano 0,5; salvataggi alla versione 5 (si ricalcola `ethnicBase`). Il bonus di stabilità per le perdite era già stato tolto |
+| taratura | Francia `cabinetYears` da 2,5 a 0,9: con la maggioranza vera del 1881 i governi scendevano a 4-7 |
+
+Misura (`governi.mts`): Francia 17 e 19 governi (semi `regnum`, `b`; 15 e 21 su `c`, `d`), prima 17 e 14. Le altre nazioni
+restano entro un'unità di prima. Guerre nel rapporto 1881-1899: 12 (prima 10), le due in più sono campagne francesi nel Sudan occidentale.
+
+**Non fatto:** i partiti nazionali in Austria (l'anello di ferro resta un blocco solo) e la tensione per singola regione.
+
