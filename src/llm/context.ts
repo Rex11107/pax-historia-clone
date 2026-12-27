@@ -22,6 +22,7 @@ export function subjectSummary(w: World, tag: Tag): string {
 const works = (w: World, id: number) => { const l = buildings(w)[id]; return (Object.keys(l) as BuildingId[]).filter((b) => l[b]).map((b) => `${BUILDINGS[b].label} ${l[b]}`).join(', '); };
 import type { Tag } from '../engine/types';
 import { atWar, enemiesOf, formatDate, nationName, opinion, warsOf, type World } from '../engine/world';
+import { placeName } from '../scenario/nomiProvince';
 
 const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
 
@@ -39,11 +40,11 @@ export function resolveProvince(w: World, ref: unknown): number | null {
   if (idm) { const n = Number(idm[1] ?? idm[2]); if (w.map.provinces[n]) return n; }
   const s = w.state;
   const score = (id: number) => (s.controller[id] === s.player ? 0 : s.owner[id] === s.player ? 1 : 2);
-  const exact = w.map.provinces.filter((p) => normalize(p.name) === q);
+  const exact = w.map.provinces.filter((p) => normalize(p.name) === q || normalize(placeName(p)) === q);
   if (exact.length) return exact.sort((a, b) => score(a.id) - score(b.id))[0].id;
-  const starts = w.map.provinces.filter((p) => normalize(p.name).startsWith(q) || q.startsWith(normalize(p.name)));
+  const starts = w.map.provinces.filter((p) => [p.name, placeName(p)].some((n) => normalize(n).startsWith(q) || q.startsWith(normalize(n))));
   if (starts.length) return starts.sort((a, b) => score(a.id) - score(b.id))[0].id;
-  const contains = w.map.provinces.filter((p) => normalize(p.name).includes(q));
+  const contains = w.map.provinces.filter((p) => [p.name, placeName(p)].some((n) => normalize(n).includes(q)));
   return contains.length ? contains.sort((a, b) => score(a.id) - score(b.id))[0].id : null;
 }
 
@@ -63,7 +64,7 @@ export function resourceSummary(w: World, tag: Tag): string {
   return `${parts.join(', ') || 'nessuna'} (rendita ${r.income.toFixed(1)} M/sett.)${r.missing.length ? `; MANCA: ${r.missing.join(', ')}` : ''}`;
 }
 
-const pname = (w: World, id: number) => `${w.map.provinces[id].name} (${id})`;
+const pname = (w: World, id: number) => `${placeName(w.map.provinces[id])} (${id})`;
 
 function strategic(w: World, tag: Tag): string {
   const s = w.state;
@@ -99,7 +100,7 @@ export function worldDigest(w: World): string {
   lines.push(`POLITICHE: ${POLICY_EFFECTS.tax[pol.tax].label}; ${POLICY_EFFECTS.mobilization[pol.mobilization].label}; ${POLICY_EFFECTS.infrastructure[pol.infrastructure].label}; ${POLICY_EFFECTS.press[pol.press].label}.`);
   lines.push(`RISORSE: ${resourceSummary(w, me)}.`);
   lines.push(`CONTRATTI COMMERCIALI: ${tradeSummary(w, me)}.`);
-  { const L = logistics(w, me); const pr = projects(w).filter((x) => x.nation === me); lines.push(`INDUSTRIA E LOGISTICA: industria ${industryOf(w, me)}/100; capacità logistica ${L.capacity} mila uomini per ${L.men} mila in armi (fattore ${L.factor}); cantieri: ${pr.map((x) => `${BUILDINGS[x.type].label} ${x.level} a ${w.map.provinces[x.province].name}`).join(', ') || 'nessuno'}.`); }
+  { const L = logistics(w, me); const pr = projects(w).filter((x) => x.nation === me); lines.push(`INDUSTRIA E LOGISTICA: industria ${industryOf(w, me)}/100; capacità logistica ${L.capacity} mila uomini per ${L.men} mila in armi (fattore ${L.factor}); cantieri: ${pr.map((x) => `${BUILDINGS[x.type].label} ${x.level} a ${placeName(w.map.provinces[x.province])}`).join(', ') || 'nessuno'}.`); }
   lines.push(`RICERCA: ${researchSummary(w, me)}.`);
   lines.push(`STATI SOGGETTI: ${subjectSummary(w, me)}. ALTRI: ${subjects(w).filter((x) => x.overlord !== me && x.subject !== me).map((x) => `${x.subject} ${x.level} di ${x.overlord}`).join(', ') || 'nessuno'}.`);
   lines.push(`POLITICA INTERNA: ${politicsSummary(w, me)}.${cabinetSummary(w, me) ? ` Ministri: ${cabinetSummary(w, me)}.` : ''}`);
@@ -122,8 +123,8 @@ export function worldDigest(w: World): string {
   // unità del giocatore
   lines.push('UNITÀ DEL GIOCATORE (id: nome, tipo, forza/organico, morale, rifornimento, posizione, ordini):');
   for (const u of s.units.filter((x) => x.nation === me)) {
-    const ord = u.orders.length ? u.orders.map((o) => `${o.type}${o.target != null ? '→' + w.map.provinces[o.target].name : ''}`).join(', ') : 'nessuno';
-    lines.push(`- ${u.id}: ${u.name}, ${u.type}, ${k(u.strength)}/${k(u.maxStrength)}, morale ${Math.round(u.morale * 100)}%, rif. ${Math.round(u.supply * 100)}%, a ${pname(w, u.location)}${u.move?.path.length ? ` in marcia verso ${w.map.provinces[u.move.path[u.move.path.length - 1]].name}` : ''}${u.inBattle ? ' IN BATTAGLIA' : ''}; ordini: ${ord}`);
+    const ord = u.orders.length ? u.orders.map((o) => `${o.type}${o.target != null ? '→' + placeName(w.map.provinces[o.target]) : ''}`).join(', ') : 'nessuno';
+    lines.push(`- ${u.id}: ${u.name}, ${u.type}, ${k(u.strength)}/${k(u.maxStrength)}, morale ${Math.round(u.morale * 100)}%, rif. ${Math.round(u.supply * 100)}%, a ${pname(w, u.location)}${u.move?.path.length ? ` in marcia verso ${placeName(w.map.provinces[u.move.path[u.move.path.length - 1]])}` : ''}${u.inBattle ? ' IN BATTAGLIA' : ''}; ordini: ${ord}`);
   }
   // forze nemiche vicine
   const enemies = enemiesOf(s, me);
@@ -156,7 +157,7 @@ export function provinceIndex(w: World): string {
     const tag = (t: string) => t || 'nessuno';
     const rs = w.map.resources[id];
     const piste = w.map.adj[id].filter((e) => e.route).map((e) => e.to);
-    return `${id} ${p.name} [${tag(s.controller[id])}${s.owner[id] !== s.controller[id] ? `, di ${tag(s.owner[id])}` : ''}; ${p.impassable ? `deserto intransitabile (${p.region})` : TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}${piste.length ? `; piste verso ${piste.join(', ')}` : ''}${rs.length ? `; ${rs.map((r) => RESOURCES[r].label).join(', ')}` : ''}${works(w, id) ? `; opere: ${works(w, id)}` : ''}${p.impassable ? '' : `; popolazione: ${compositionText(w, id)}`}${claimsOn(w, id).length ? `; rivendicata da ${claimsOn(w, id).map((c) => `${c.nation} (${c.strength})`).join(', ')}` : ''}]`;
+    return `${id} ${placeName(p)} [${tag(s.controller[id])}${s.owner[id] !== s.controller[id] ? `, di ${tag(s.owner[id])}` : ''}; ${p.impassable ? `deserto intransitabile (${p.region})` : TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}${piste.length ? `; piste verso ${piste.join(', ')}` : ''}${rs.length ? `; ${rs.map((r) => RESOURCES[r].label).join(', ')}` : ''}${works(w, id) ? `; opere: ${works(w, id)}` : ''}${p.impassable ? '' : `; popolazione: ${compositionText(w, id)}`}${claimsOn(w, id).length ? `; rivendicata da ${claimsOn(w, id).map((c) => `${c.nation} (${c.strength})`).join(', ')}` : ''}]`;
   }).join('\n');
 }
 
@@ -184,13 +185,13 @@ export function bilateralView(w: World, tag: Tag): string {
   if (atWar(s, tag, me)) {
     const lost = w.map.provinces.filter((p) => s.owner[p.id] === tag && s.controller[p.id] === me);
     const taken = w.map.provinces.filter((p) => s.owner[p.id] === me && s.controller[p.id] === tag);
-    lines.push(`TUE PROVINCE OCCUPATE DA LORO: ${lost.map((p) => `${p.name} (${p.id})`).join(', ') || 'nessuna'}.`);
-    lines.push(`LORO PROVINCE CHE OCCUPI: ${taken.map((p) => `${p.name} (${p.id})`).join(', ') || 'nessuna'}.`);
+    lines.push(`TUE PROVINCE OCCUPATE DA LORO: ${lost.map((p) => `${placeName(p)} (${p.id})`).join(', ') || 'nessuna'}.`);
+    lines.push(`LORO PROVINCE CHE OCCUPI: ${taken.map((p) => `${placeName(p)} (${p.id})`).join(', ') || 'nessuna'}.`);
   }
   const border = w.map.provinces.filter((p) => s.owner[p.id] === tag && w.map.adj[p.id].some((e) => s.owner[e.to] === me));
-  if (border.length) lines.push(`PROVINCE DI CONFINE CON LORO (tue): ${border.slice(0, 15).map((p) => `${p.name} (${p.id})${w.map.resources[p.id].length ? ' [' + w.map.resources[p.id].map((r) => RESOURCES[r].label).join(', ') + ']' : ''}`).join(', ')}.`);
+  if (border.length) lines.push(`PROVINCE DI CONFINE CON LORO (tue): ${border.slice(0, 15).map((p) => `${placeName(p)} (${p.id})${w.map.resources[p.id].length ? ' [' + w.map.resources[p.id].map((r) => RESOURCES[r].label).join(', ') + ']' : ''}`).join(', ')}.`);
   const theirs = w.map.provinces.filter((p) => s.owner[p.id] === me && w.map.adj[p.id].some((e) => s.owner[e.to] === tag) && w.map.resources[p.id].some((r) => RESOURCES[r].strategic));
-  if (theirs.length) lines.push(`LORO PROVINCE DI CONFINE CON RISORSE STRATEGICHE: ${theirs.slice(0, 10).map((p) => `${p.name} (${p.id}) [${w.map.resources[p.id].map((r) => RESOURCES[r].label).join(', ')}]`).join(', ')}.`);
+  if (theirs.length) lines.push(`LORO PROVINCE DI CONFINE CON RISORSE STRATEGICHE: ${theirs.slice(0, 10).map((p) => `${placeName(p)} (${p.id}) [${w.map.resources[p.id].map((r) => RESOURCES[r].label).join(', ')}]`).join(', ')}.`);
   const recent = s.events.filter((e) => e.nations.includes(tag) && e.nations.includes(me)).slice(-8);
   if (recent.length) lines.push(`FATTI RECENTI FRA VOI: ${recent.map((e) => `${formatDate(e.day)}: ${e.text}`).join(' ')}`);
   const sit = s.situations.filter((x) => x.nations.includes(tag));

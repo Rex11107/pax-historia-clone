@@ -5,6 +5,7 @@ import { endSubjection, followers, subjectOf, warBlock } from './vassals';
 import { peaceAnswer, type Demand } from './peace';
 import type { GameEvent, Tag, TreatyType, War } from './types';
 import { al, allied, atWar, canEnter, changeOpinion, dal, di, emit, newId, opinion, shortName, the, The, treatyBetween, warsOf, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 export const TREATY_LABEL: Record<TreatyType, string> = {
   alliance: 'alleanza difensiva',
@@ -398,7 +399,7 @@ export function expireTreaties(w: World, sink: GameEvent[]) {
 
 /** Territorio in testo: elenco delle province (le prime dodici, poi il conteggio). */
 export function describeTerritory(w: World, ids: number[]): string {
-  const names = ids.map((id) => w.map.provinces[id]?.name ?? `#${id}`);
+  const names = ids.map((id) => (w.map.provinces[id] ? placeName(w.map.provinces[id]) : `#${id}`));
   return names.length > 12 ? `${names.slice(0, 12).join(', ')} e altre ${names.length - 12} province` : names.join(', ');
 }
 

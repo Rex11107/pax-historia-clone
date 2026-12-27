@@ -4,6 +4,7 @@ import { actionsFor, colonial, decideAmbition, evaluate, execute, interestProvin
 import { PATH_LABEL, type InterestSeed } from '../scenario/colonial1881';
 import { nationName, formatDate, type World } from '../engine/world';
 import { h } from './dom';
+import { placeName } from '../scenario/nomiProvince';
 
 interface Host {
   world: World;
@@ -37,7 +38,7 @@ export class ColonialView {
         h('li', null, h('div', { class: 'row' }, h('b', null, 'Consolidamento'), h('button', { class: 'link', onclick: () => this.decide('consolidamento') }, 'Scegli')),
           h('div', { class: 'sub' }, 'stabilità +3, le colonie si integrano il 50% più in fretta; se ne riparla fra dieci anni, a un nuovo governo')))) : null;
     const amb = c.ambition[me];
-    const liq = c.liquidating && c.liquidating.provinces.length ? h('p', { class: 'notice' }, `Liquidazione egiziana fino al ${formatDate(c.liquidating.until)}: ${c.liquidating.provinces.map((p) => w.map.provinces[p].name).join(', ')}. Chi ha un interesse può chiedere di subentrare.`) : null;
+    const liq = c.liquidating && c.liquidating.provinces.length ? h('p', { class: 'notice' }, `Liquidazione egiziana fino al ${formatDate(c.liquidating.until)}: ${c.liquidating.provinces.map((p) => placeName(w.map.provinces[p])).join(', ')}. Chi ha un interesse può chiedere di subentrare.`) : null;
     const mode = s.options?.colonialMode === 'libero' ? 'libera (niente date né prerequisiti; cambia in Impostazioni)' : 'storica (date e prerequisiti leggeri; cambia in Impostazioni)';
     const stages = ([1, 2, 3] as const).map((st) => {
       const items = list.filter((x) => x.stage === st);
@@ -96,7 +97,7 @@ export class ColonialView {
     const ev = evaluate(w, a);
     const label = PATH_LABEL[a.path][0];
     const who = a.path === 'protettorato' ? nationName(w, a.target) : a.path === 'acquisto' ? nationName(w, a.from) : a.path === 'assenso' ? (a.decider === a.from ? nationName(w, a.from) : `${nationName(w, a.decider)} (per ${nationName(w, a.from)})`) : a.path === 'guerra' ? nationName(w, a.against) : '';
-    const where = a.path === 'occupazione' || a.path === 'acquisto' || a.path === 'assenso' ? a.provinces.map((p) => w.map.provinces[p].name).join(', ') : '';
+    const where = a.path === 'occupazione' || a.path === 'acquisto' || a.path === 'assenso' ? a.provinces.map((p) => placeName(w.map.provinces[p])).join(', ') : '';
     const diplo = a.path === 'protettorato' || a.path === 'acquisto' || a.path === 'assenso';
     const parts = ev.parts.filter(([, v]) => v !== 0).map(([k, v]) => `${k} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ');
     return h('li', null,

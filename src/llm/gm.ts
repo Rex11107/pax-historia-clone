@@ -10,6 +10,7 @@ import { atWar, changeOpinion, emit, formatDate, nationName, opinion, treatyBetw
 import { chatJSON, type ChatMsg, type LLMConfig } from './client';
 import { nationsBlock, provinceIndex, resolveNation, resolveProvince, worldDigest } from './context';
 import { GM_RULES, NARRATE_TASK, TRANSLATE_TASK } from './prompts';
+import { placeName } from '../scenario/nomiProvince';
 
 export interface TranslateResult { applied: string[]; errors: string[]; notes: string }
 
@@ -74,7 +75,7 @@ export function applyTranslation(w: World, json: Record<string, unknown>, sink: 
     const prov = resolveProvince(w, r.province);
     if (prov === null) { errors.push(`arruolamento: provincia sconosciuta ${String(r.province)}`); continue; }
     const err = recruit(w, me, String(r.type) as UnitType, prov, sink);
-    if (err) errors.push(`arruolamento a ${w.map.provinces[prov].name}: ${err}`); else applied.push(`arruolamento a ${w.map.provinces[prov].name}`);
+    if (err) errors.push(`arruolamento a ${placeName(w.map.provinces[prov])}: ${err}`); else applied.push(`arruolamento a ${placeName(w.map.provinces[prov])}`);
   }
   for (const raw of asArr(json.declare_war).slice(0, 1)) {
     const d = asObj(raw);

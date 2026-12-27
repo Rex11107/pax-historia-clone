@@ -6,6 +6,7 @@ import { TERRAIN_DEFENSE } from './map';
 import { UNIT_STATS } from './orders';
 import type { GameEvent, Tag, Unit } from './types';
 import { allied, atWar, clamp, di, emit, rand, the, The, treatyBetween, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 // Costanti di bilanciamento: un corpo da 20.000 uomini contro uno uguale in pianura
 // perde circa l'1% al giorno; trincee e colline possono quasi raddoppiare la difesa.
@@ -82,7 +83,7 @@ export function resolveBattles(w: World, sink: GameEvent[]) {
     const key = String(prov);
     if (!s.battles[key]) {
       s.battles[key] = { province: prov, startDay: s.day, losses: {}, sides: [[...new Set(att.map((u) => u.nation))], [...new Set(def.map((u) => u.nation))]] };
-      emit(w, { type: 'battle_started', province: prov, nations: [...attTags, ...defTags], text: `Battaglia di ${w.map.provinces[prov].name}: truppe di ${names(w, attTags)} contro ${names(w, defTags)}.` }, sink);
+      emit(w, { type: 'battle_started', province: prov, nations: [...attTags, ...defTags], text: `Battaglia di ${placeName(w.map.provinces[prov])}: truppe di ${names(w, attTags)} contro ${names(w, defTags)}.` }, sink);
       for (const a of attTags) for (const d of defTags) checkViolation(w, a, d, sink);
     }
     const b = s.battles[key];
@@ -129,7 +130,7 @@ export function resolveBattles(w: World, sink: GameEvent[]) {
     const lossTxt = Object.entries(b.losses).map(([t, l]) => `${shortN(w, t)} ${fmt(l)}`).join(', ');
     emit(w, {
       type: 'battle_ended', province: b.province, nations: [...b.sides[0], ...b.sides[1]],
-      text: `Fine della battaglia di ${w.map.provinces[b.province].name} (${s.day - b.startDay + 1} giorni)${winner ? `: vittoria ${di(w, winner)}` : ''}. Perdite: ${lossTxt}.`,
+      text: `Fine della battaglia di ${placeName(w.map.provinces[b.province])} (${s.day - b.startDay + 1} giorni)${winner ? `: vittoria ${di(w, winner)}` : ''}. Perdite: ${lossTxt}.`,
       data: { losses: b.losses, winner },
     }, sink);
     units.forEach((u) => (u.inBattle = false));
@@ -196,7 +197,7 @@ function retreat(w: World, u: Unit, sink: GameEvent[], pursuers = 0) {
   u.recovering = 3;
   u.entrench = 0;
   u.morale = Math.max(u.morale, 0.15);
-  emit(w, { type: 'retreat', province: dest, nations: [u.nation], text: `${u.name} ripiega da ${here.name} su ${w.map.provinces[dest].name}.` }, sink);
+  emit(w, { type: 'retreat', province: dest, nations: [u.nation], text: `${u.name} ripiega da ${placeName(here)} su ${placeName(w.map.provinces[dest])}.` }, sink);
 }
 
 /**
@@ -214,7 +215,7 @@ export function disengage(w: World, u: Unit, sink: GameEvent[]): boolean {
     .sort((a, b) => geoKm(w.map.provinces[a].lonlat, goal) - geoKm(w.map.provinces[b].lonlat, goal) || a - b);
   if (!options.length) return false;
   const pursuers = s.units.reduce((x, e) => x + (e.location === u.location && e.type === 'cavalry' && atWar(s, u.nation, e.nation) ? e.strength : 0), 0);
-  const here = w.map.provinces[u.location].name;
+  const here = placeName(w.map.provinces[u.location]);
   const l = Math.round(u.strength * PURSUIT_LOSS * Math.min(1, pursuers / Math.max(1, u.strength)));
   u.strength -= l;
   s.nations[u.nation].turnLosses += l;
@@ -226,7 +227,7 @@ export function disengage(w: World, u: Unit, sink: GameEvent[]): boolean {
   u.recovering = 1;
   u.entrench = 0;
   if (u.location === o.target) u.orders.shift();
-  emit(w, { type: 'retreat', province: u.location, nations: [u.nation], text: `${u.name} si sgancia da ${here} su ${w.map.provinces[u.location].name}${l ? ` (${l} uomini persi nell'inseguimento)` : ''}.` }, sink);
+  emit(w, { type: 'retreat', province: u.location, nations: [u.nation], text: `${u.name} si sgancia da ${here} su ${placeName(w.map.provinces[u.location])}${l ? ` (${l} uomini persi nell'inseguimento)` : ''}.` }, sink);
   return true;
 }
 

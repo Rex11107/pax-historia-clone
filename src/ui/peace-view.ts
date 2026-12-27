@@ -9,6 +9,7 @@ import type { Tag, War } from '../engine/types';
 import type { SubjectLevel } from '../engine/vassals';
 import { nationName, type World } from '../engine/world';
 import { h } from './dom';
+import { placeName } from '../scenario/nomiProvince';
 
 interface Host {
   world: World;
@@ -46,7 +47,7 @@ export class PeaceView {
     const w = this.host.world, s = w.state;
     const war = this.war();
     if (!war || !this.acting || !this.loser) return false;
-    if (s.owner[p] !== this.loser) { this.host.toast(`${w.map.provinces[p].name} non è ${nationName(w, this.loser)}: scegli il perdente sopra.`); return true; }
+    if (s.owner[p] !== this.loser) { this.host.toast(`${placeName(w.map.provinces[p])} non è ${nationName(w, this.loser)}: scegli il perdente sopra.`); return true; }
     const list = this.terms.get(this.acting) ?? [];
     let cede = list.find((d) => d.type === 'cede' && d.from === this.loser) as Extract<Demand, { type: 'cede' }> | undefined;
     const block = this.single ? [p] : this.blockOf(this.loser, p);
@@ -75,7 +76,7 @@ export class PeaceView {
     const w = this.host.world;
     const n = (t: Tag) => nationName(w, t);
     switch (d.type) {
-      case 'cede': return `${n(d.from)} cede ${d.provinces.length === 1 ? w.map.provinces[d.provinces[0]].name : `${d.provinces.length} province: ${d.provinces.slice(0, 4).map((p) => w.map.provinces[p].name).join(', ')}${d.provinces.length > 4 ? '…' : ''}`}`;
+      case 'cede': return `${n(d.from)} cede ${d.provinces.length === 1 ? placeName(w.map.provinces[d.provinces[0]]) : `${d.provinces.length} province: ${d.provinces.slice(0, 4).map((p) => placeName(w.map.provinces[p])).join(', ')}${d.provinces.length > 4 ? '…' : ''}`}`;
       case 'liberate': return `liberare i ${ETHNICITIES[d.eth]?.label ?? d.eth} di ${n(d.from)} (${d.provinces.length} province) → ${n(d.to)}`;
       case 'vassal': return `${n(d.from)} diventa ${d.level}`;
       case 'annex': return `annessione di ${n(d.from)}`;

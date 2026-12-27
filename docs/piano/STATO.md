@@ -8,6 +8,13 @@ Aggiornato al 7 dicembre 2026, dopo la fase C, area coloniale, prima parte: il r
 - **Ultima release**: quella nata dall'unione della #42 (costruzione e ricerca). Il regolamento coloniale arriva con la #43.
 - **Prossimo**: **fase C — bilanciamento**, area **coloniale, seconda parte** (campagne e Sudan, Opus) o **economia (03)** (Opus) dopo l'unione della #43 → [`blocchi/C-bilanciamento.md`](blocchi/C-bilanciamento.md). Le alleanze incompatibili (Triplice) restano alla fase D, per scelta del giocatore.
 
+## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
+
+Le 600 province con un punto cardinale o un numero nel nome hanno ora un nome mostrato al giocatore (`src/scenario/nomiProvince.ts`,
+`placeName`). La mappa non cambia e il nome della mappa resta l'identificativo per scenari e salvataggi: chi scrive un testo per il
+giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza per voce in `docs/dati/nomi-province.csv`
+(298 verificate su GeoNames o Natural Earth, 213 toponimi scelti a mano, 89 in terre senza centri: da ricontrollare).
+
 ## PR aperte
 
 | PR | ramo → base | contenuto | da fare |

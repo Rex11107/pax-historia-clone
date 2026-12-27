@@ -26,6 +26,7 @@ import { chatJSON, usage } from '../llm/client';
 import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
 import { $, fmtK, h, show } from './dom';
 import { MapView } from './mapview';
+import { placeName } from '../scenario/nomiProvince';
 
 type Tab = 'army' | 'diplomacy' | 'government' | 'dispatches' | 'province' | 'unit' | 'settings' | 'peace';
 
@@ -165,7 +166,7 @@ export class App {
       diplomacy: () => (this.chatWith ? [nationName(this.game.world, this.chatWith), this.viewChat(this.chatWith)] : ['Diplomazia', this.viewDiplomacy()]),
       government: () => [this.govTitle(), this.viewGovernment()],
       dispatches: () => ['Dispacci', this.viewDispatches()],
-      province: () => [this.provinceId !== null ? this.game.world.map.provinces[this.provinceId].name : 'Provincia', this.viewProvince()],
+      province: () => [this.provinceId !== null ? placeName(this.game.world.map.provinces[this.provinceId]) : 'Provincia', this.viewProvince()],
       unit: () => { const u = this.unit(); return [u ? u.name : 'Unità', this.viewUnit()]; },
       settings: () => ['Impostazioni', this.viewSettings()],
       peace: () => ['Conferenza di pace', this.peace.view()],
@@ -188,7 +189,7 @@ export class App {
     const body = $('#sheet-body');
     $('#sheet-title').textContent = 'Primo gennaio 1881';
     body.replaceChildren(h('div', { class: 'prose' },
-      h('p', { class: 'lead' }, `A ${this.game.world.map.provinces[s.nations[s.player].capital].name} il governo si riunisce per il nuovo anno. Guidi ${this.game.world.profiles[s.player].name}.`),
+      h('p', { class: 'lead' }, `A ${placeName(this.game.world.map.provinces[s.nations[s.player].capital])} il governo si riunisce per il nuovo anno. Guidi ${this.game.world.profiles[s.player].name}.`),
       h('p', null, 'Ogni turno dura una settimana. Muovi le truppe toccando una pedina e poi la destinazione, tratta con le altre capitali nella scheda Diplomazia, regola imposte e mobilitazione in Governo.'),
       h('p', null, 'Quando sei pronto premi Fine settimana: puoi anche scrivere direttive libere ("tieni il II Corpo a Udine finché non arriva la cavalleria") e lo Stato maggiore le tradurrà in ordini.'),
       this.game.hasKey ? null : h('p', { class: 'notice' }, 'Manca la chiave API: senza di essa la diplomazia e i dispacci narrati non funzionano. ', h('button', { class: 'link', onclick: () => this.setTab('settings') }, 'Inseriscila ora')),
@@ -256,8 +257,8 @@ export class App {
     this.tab = 'unit';
     this.openSheet();
     this.render();
-    if (!plan) this.toast(`${this.game.world.map.provinces[id].name} non è raggiungibile: territorio neutrale o nessun collegamento.`);
-    else if (plan.sea) { const pv = this.game.world.map.provinces; this.toast(`Via mare: imbarco a ${pv[plan.sea.from].name}, sbarco a ${pv[plan.sea.to].name}${plan.sea.via ? `, via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di navigazione).`); }
+    if (!plan) this.toast(`${placeName(this.game.world.map.provinces[id])} non è raggiungibile: territorio neutrale o nessun collegamento.`);
+    else if (plan.sea) { const pv = this.game.world.map.provinces; this.toast(`Via mare: imbarco a ${placeName(pv[plan.sea.from])}, sbarco a ${placeName(pv[plan.sea.to])}${plan.sea.via ? `, via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di navigazione).`); }
   }
 
   // --- viste ---
@@ -269,7 +270,7 @@ export class App {
       h('p', { class: 'muted' }, `${units.length} unità, ${fmtK(men)} uomini in armi. Tocca un'unità per darle ordini.`),
       h('ul', { class: 'list' }, ...units.map((u) => h('li', { onclick: () => { this.map.centerOn(u.location); this.selectUnit(u.id); } },
         h('div', { class: 'row' }, h('b', null, u.name), h('span', { class: 'num' }, fmtK(u.strength))),
-        h('div', { class: 'sub' }, `${w.map.provinces[u.location].name} · ${this.orderSummary(u)}`),
+        h('div', { class: 'sub' }, `${placeName(w.map.provinces[u.location])} · ${this.orderSummary(u)}`),
         this.bars(u),
       ))),
     );
@@ -282,12 +283,12 @@ export class App {
 
   private orderSummary(u: Unit): string {
     const w = this.game.world;
-    if (u.inBattle) return u.orders[0]?.type === 'move' && u.orders[0].target != null ? `in battaglia: si sgancia verso ${w.map.provinces[u.orders[0].target].name}` : 'in battaglia (un ordine di marcia la sgancia)';
+    if (u.inBattle) return u.orders[0]?.type === 'move' && u.orders[0].target != null ? `in battaglia: si sgancia verso ${placeName(w.map.provinces[u.orders[0].target])}` : 'in battaglia (un ordine di marcia la sgancia)';
     if (u.recovering) return 'si riorganizza';
-    if (u.siege && u.siege.p === u.location) return `occupa ${w.map.provinces[u.location].name}: ${u.siege.days}/${occupyDays(w, u.location)} giorni`;
+    if (u.siege && u.siege.p === u.location) return `occupa ${placeName(w.map.provinces[u.location])}: ${u.siege.days}/${occupyDays(w, u.location)} giorni`;
     if (!u.orders.length) return u.entrench > 0.5 ? 'trincerata' : 'in attesa di ordini';
     const o = u.orders[0];
-    const where = o.target != null ? w.map.provinces[o.target].name : '';
+    const where = o.target != null ? placeName(w.map.provinces[o.target]) : '';
     const label = { move: `in marcia verso ${where}`, attack: `attacco su ${where}`, hold: 'tiene la posizione', entrench: 'si trincera' }[o.type];
     return o.status === 'active' ? label : `in attesa: ${label}`;
   }
@@ -299,7 +300,7 @@ export class App {
     const mine = u.nation === s.player;
     const p = w.map.provinces[u.location];
     const info = h('div', null,
-      h('p', { class: 'sub' }, `${UNIT_TYPE[u.type]} ${di(w, u.nation)} a ${p.name} (${TERRAIN_NAME[p.terrain]})`),
+      h('p', { class: 'sub' }, `${UNIT_TYPE[u.type]} ${di(w, u.nation)} a ${placeName(p)} (${TERRAIN_NAME[p.terrain]})`),
       h('p', null, h('b', null, `${u.strength.toLocaleString('it-IT')}`), ` uomini su ${u.maxStrength.toLocaleString('it-IT')}`),
       this.bars(u),
       mine ? h('p', { class: 'sub' }, `Trinceramento ${Math.round(u.entrench * 100)}% · esperienza ${Math.round(u.experience * 100)}% · ${this.orderSummary(u)}`) : null,
@@ -315,7 +316,7 @@ export class App {
     );
     const pend = this.pending && this.pick?.unitId === u.id
       ? h('div', { class: 'card confirm' },
-        h('p', null, `${this.pick.type === 'attack' ? 'Attacco su' : 'Marcia verso'} `, h('b', null, w.map.provinces[this.pending.target].name), `: circa ${Math.max(1, Math.round(this.pending.days))} giorni, ${this.pending.path.length} tappe.`),
+        h('p', null, `${this.pick.type === 'attack' ? 'Attacco su' : 'Marcia verso'} `, h('b', null, placeName(w.map.provinces[this.pending.target])), `: circa ${Math.max(1, Math.round(this.pending.days))} giorni, ${this.pending.path.length} tappe.`),
         preCond,
         h('div', { class: 'buttons' },
           h('button', { class: 'primary', onclick: () => this.confirmOrder('replace') }, 'Dai l\'ordine'),
@@ -333,7 +334,7 @@ export class App {
 
   private describeOrder(o: Order): string {
     const w = this.game.world;
-    const where = o.target != null ? w.map.provinces[o.target]?.name : '';
+    const where = o.target != null ? w.map.provinces[o.target] && placeName(w.map.provinces[o.target]) : '';
     const base = { move: `marcia verso ${where}`, attack: `attacca ${where}`, hold: 'tieni la posizione', entrench: 'trincerati' }[o.type];
     const cond = (c?: Condition) => {
       if (!c) return '';
@@ -341,9 +342,9 @@ export class App {
         case 'day_gte': return `${c.value} giorni`;
         case 'supply_gte': return `rifornimenti ≥ ${Math.round(c.value * 100)}%`;
         case 'strength_gte': return `forza ≥ ${Math.round(c.value * 100)}%`;
-        case 'unit_at': return `${this.game.state.units.find((u) => u.id === c.unit)?.name ?? c.unit} a ${w.map.provinces[c.province]?.name}`;
-        case 'controlled_by': return `${w.map.provinces[c.province]?.name} in mano a ${c.nation}`;
-        case 'no_enemy_at': return `nessun nemico a ${w.map.provinces[c.province]?.name}`;
+        case 'unit_at': return `${this.game.state.units.find((u) => u.id === c.unit)?.name ?? c.unit} a ${placeName(w.map.provinces[c.province])}`;
+        case 'controlled_by': return `${placeName(w.map.provinces[c.province])} in mano a ${c.nation}`;
+        case 'no_enemy_at': return `nessun nemico a ${placeName(w.map.provinces[c.province])}`;
         default: return '';
       }
     };
@@ -387,8 +388,8 @@ export class App {
         h('dt', null, 'Superficie'), h('dd', null, `${p.area.toLocaleString('it-IT')} km²`),
         ...(w.map.resources[id].length ? [h('dt', null, 'Risorse'), h('dd', null, w.map.resources[id].map(resourceLabel).join(', '))] : []),
         h('dt', null, 'Terreno'), h('dd', null, p.impassable ? `deserto intransitabile${p.region ? ` (${p.region})` : ''}` : `${TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}`),
-        ...(w.map.adj[id].some((e) => e.route) ? [h('dt', null, 'Piste carovaniere'), h('dd', null, w.map.adj[id].filter((e) => e.route).map((e) => `verso ${w.map.provinces[e.to].name} (${Math.round(e.km)} km)`).join(', '))] : []),
-        ...(w.map.riversOf(id).length ? [h('dt', null, 'Fiumi di confine'), h('dd', null, w.map.riversOf(id).map((r) => `${r.name} (verso ${w.map.provinces[r.to].name})`).join(', '))] : []),
+        ...(w.map.adj[id].some((e) => e.route) ? [h('dt', null, 'Piste carovaniere'), h('dd', null, w.map.adj[id].filter((e) => e.route).map((e) => `verso ${placeName(w.map.provinces[e.to])} (${Math.round(e.km)} km)`).join(', '))] : []),
+        ...(w.map.riversOf(id).length ? [h('dt', null, 'Fiumi di confine'), h('dd', null, w.map.riversOf(id).map((r) => `${r.name} (verso ${placeName(w.map.provinces[r.to])})`).join(', '))] : []),
       ),
       p.impassable ? h('p', { class: 'muted' }, 'Le truppe non attraversano il deserto: si passa solo lungo le piste carovaniere. Il deserto appartiene a chi controlla tutte le terre transitabili che lo circondano; se sono più d\'uno resta terra di nessuno.') : null,
       !p.impassable && owner === '' ? h('p', { class: 'muted' }, 'Terra di nessuno: la prima nazione che vi porta le sue truppe la occupa.') : null,
@@ -461,7 +462,7 @@ export class App {
         ...(Object.keys(BUILDINGS) as BuildingId[]).flatMap((b) => { const n = totalLevel(w, me, b); return n ? [h('dt', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('dd', null, `${n} livelli${BUILDINGS[b].industrial ? eff(b) : ''}`)] : []; })),
       h('h3', null, 'Cantieri aperti'),
       mine.length ? h('ul', { class: 'list plain' }, ...mine.map((x) => h('li', null,
-        h('div', { class: 'row' }, h('span', null, `${BUILDINGS[x.type].icon} ${BUILDINGS[x.type].label} ${x.level} a `, h('button', { class: 'link', onclick: () => this.onProvince(x.province) }, w.map.provinces[x.province].name)),
+        h('div', { class: 'row' }, h('span', null, `${BUILDINGS[x.type].icon} ${BUILDINGS[x.type].label} ${x.level} a `, h('button', { class: 'link', onclick: () => this.onProvince(x.province) }, placeName(w.map.provinces[x.province]))),
           h('button', { class: 'link', onclick: () => { const err = cancelProject(w, x.id, w.state.player); this.toast(err ?? 'Cantiere chiuso: rientra metà della spesa.'); this.afterStateChange(); } }, 'Annulla')),
         h('div', { class: 'meter' }, h('i', { style: `width:${Math.round((1 - x.daysLeft / x.total) * 100)}%` })),
         h('div', { class: 'sub' }, `${Math.ceil(x.daysLeft / 7)} settimane${s.controller[x.province] !== s.owner[x.province] ? ' · fermo: provincia occupata' : ''}`)))) : h('p', { class: 'muted' }, 'Nessun cantiere. Tocca una provincia sulla mappa e scegli cosa costruire.'),
