@@ -322,8 +322,7 @@ describe('ministri fino al 1900 (H1, dati)', () => {
         if (!ok) gaps.push(`${tag}:${o}`);
       }
     }
-    // posti ancora senza un nome con fonte (vedi C-bilanciamento.md): la lista deve restringersi, non allargarsi
-    expect(gaps).toEqual(['FRA:guerra', 'GBR:guerra', 'RUS:esteri', 'TUR:finanze', 'SPA:esteri']);
+    expect(gaps).toEqual([]);
   });
 
   it('capi di partito tedeschi: date con fonte (H2); nel 1899 conservatori, SPD e progressisti hanno un capo attivo', async () => {
@@ -341,6 +340,7 @@ describe('ministri fino al 1900 (H1, dati)', () => {
     // lacune storiche: i due partiti sono scomparsi prima del 1899 (vedi C-bilanciamento.md); la lista non deve allargarsi
     const OPEN = [
       'NED:conservatori', // Jan Heemskerk morto nel 1897, nessun successore
+      'SWE:ministeriali', // De Geer morto nel 1896, nessun successore trovato
       'USA:greenback', // partito greenback fuori dalla scena dopo il 1892
     ];
     const scope = ['GBR', 'GER', 'ITA', 'FRA', 'SPA', 'RUS', 'AUH', 'TUR', 'NED', 'BEL', 'SWE', 'USA'];

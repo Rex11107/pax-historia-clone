@@ -145,8 +145,8 @@ Test nuovo in `colonie.test.ts` (rinvio per guerra europea, una sola volta, regn
 | paese | esito |
 |---|---|
 | Italia | **fatto**: 5 ministri con fonte (Canevaro, San Marzano, Carcano per il governo Pelloux I; Mirri e Carmine per il Pelloux II). Nel 1899 ogni portafoglio ha almeno un candidato (test in `politica.test.ts`) |
-| Germania, Austria-Ungheria, Impero ottomano, Russia, Spagna | **fatto in parte** (ramo `dati/politica-2`): Goßler, Thielmann, Posadowsky (GER); Gołuchowski, Krieghammer, Thun (AUH); Tevfik, Memduh (TUR); Vitte, Goremykin (RUS); Villaverde (SPA). Effetti lasciati vuoti: nessun fatto di gioco stimato senza verifica |
-| posti ancora vuoti nel 1899 | **da fare**, con il governo storico: Guerra in Francia e Gran Bretagna, Esteri in Russia e Spagna, Finanze nell'Impero ottomano. L'elenco è nel test di `politica.test.ts` |
+| Germania, Austria-Ungheria, Impero ottomano, Russia, Spagna | **fatto** (ramo `dati/politica-2`): Goßler, Thielmann, Posadowsky (GER); Gołuchowski, Krieghammer, Thun (AUH); Tevfik, Memduh, Reşad (TUR); Vitte, Goremykin, Muravyov (RUS); Villaverde, Silvela (SPA). Guerra e Esteri in Francia, Gran Bretagna, Russia e Spagna nel 1899: Galliffet, Lansdowne, Muravyov, Silvela. Effetti lasciati vuoti: nessun fatto di gioco stimato senza verifica |
+| posti vuoti nel 1899 | **nessuno** nelle grandi potenze in scope (test «nel 1899 ogni grande potenza ha un ministro per ogni portafoglio»). Da verificare: la data di nomina di Tevfik (Statesman's Year-Book 1899 dice 1895, un elenco di Wikipedia dà Turhan Pascià fino al 1899); la data di nomina di Reşad (anni approssimati) |
 
 Regola: nessun nome senza una fonte citata nello scrivere. Il tesoro non è un portafoglio a sé nel catalogo: va nelle finanze.
 
@@ -158,7 +158,7 @@ Regola: nessun nome senza una fonte citata nello scrivere. Il tesoro non è un p
 | H2, resto dei leader | **fatto** (ramo `dati/politica-2`): date con fonte per Justh, Carlos di Borbone, Castelar, Frère-Orban, Janson, Kuyper, Schaepman, Posse, De Geer, Estrup, Deligiannis, Trikoupis, Brătianu, Catargiu, Pašić, Karavelov, Tsankov, Stoilov, Riyad Pascià, Ballestrem, Bassermann, Badeni, Redmond, Cavallotti. Il Deligiorgis del catalogo risulta morto nel 1879 e ha un successore. Il test `politica.test.ts` controlla che nel 1899 ogni partito dei paesi in scope abbia un capo attivo, salvo due lacune storiche (sotto) |
 | H2, lacune | restano solo due, storiche: i conservatori olandesi e il partito greenback non esistono più nel 1899. Aggiunti i successori: Sacchi, Vitte, Groß, Ahmed Rıza, Boström, Khaznadar e Bouattour (Tunisi) |
 | H2, misura | `governi.mts`: rispetto al codice di partenza cambia solo il Belgio, da 5 a 6 governi (nuovo capo liberale Janson). Il limite del blocco per il Belgio è 4-5: **fuori banda**, accettato il 27 dicembre perché Janson ha una fonte. Germania: 2 governi e 32 crisi, uguale al codice di partenza (anomalia già presente, non toccata) |
-| H3, Svezia | **fatto**: al posto del Venstre norvegese ci sono i «Liberali» del Riksdag con Adolf Hedin. Nel 1881 non c'era un partito liberale organizzato: il nome e la quota (10) sono una semplificazione |
+| H3, Svezia | **fatto**: al posto del Venstre norvegese ci sono i «Liberali» del Riksdag con Adolf Hedin. Nel 1881 non c'era un partito liberale organizzato: il nome e la quota (10) sono una semplificazione. Boström è ora nel Lantmanna (infobox di Wikipedia); Posse guida il governo solo fino al 1883 |
 | H3, Cisleitania | **fatto**: al posto degli indipendentisti magiari ci sono i «Nazionalisti tedeschi» (Schönerer, poi Steinwender). La quota (12) è quella di prima, non storica |
 | H3, misura `governi.mts` (semi `regnum` e `b`) | Svezia da 2 a 3 governi (`regnum`), 2 invariato (`b`); Tunisia da 1 a 2; gli altri conteggi invariati |
 | H4, nomi delle province | **da fare**: proposta in `docs/dati/nomi-province.csv`, nessuna modifica alla mappa |
@@ -168,5 +168,6 @@ Dati ricontrollati il 27 dicembre 2026:
 - Tunisi: «Mustafa ibn Ismail» è corretto al 1° gennaio 1881 (primo ministro dal 1878 al 12 settembre 1881). Mancavano solo gli anni e i successori.
 - Paesi Bassi: il nome è Jan Heemskerk, non Johan.
 - Belgio: resta Paul Janson. I governi sono 6, uno sopra la banda 4-5 del blocco.
-- Ancora dubbio: in Svezia Arvid Posse risulta attivo fino alla morte (1901) e può tornare capo nel 1899; gli anni della sua carriera politica vanno verificati.
+- Svezia: Arvid Posse è primo ministro solo dal 1880 al 1883 (morto nel 1901): prima il gioco lo teneva capo fino alla morte. Corretto. Il Lantmanna nel 1899 è guidato da Boström.
+- Paesi Bassi: i conservatori restano senza capo nel 1899 (Jan Heemskerk morto nel 1897, nessun successore trovato).
 

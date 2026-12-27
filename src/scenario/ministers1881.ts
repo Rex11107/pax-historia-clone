@@ -104,8 +104,14 @@ export const MINISTERS: MinisterSeed[] = [
   m('scholz', 'GER', 'Adolf von Scholz', null, ['finanze'], [1881, 1890], { income: 1.02 }, 'Tesoro del Reich, poi Finanze prussiane: dazi protettivi.'),
   m('boetticher', 'GER', 'Karl Heinrich von Boetticher', null, ['interno'], [1881, 1897], { stability: 2, income: 0.99 }, 'Le assicurazioni sociali (malattia 1883, infortuni 1884).'),
   m('puttkamer', 'GER', 'Robert von Puttkamer', 'conservatori', ['interno'], [1881, 1888], { stability: 2, confidence: -1 }, 'Leggi antisocialiste applicate con durezza.'),
+  // 1899 (H1.1, fonti del 28 dicembre 2026)
+  m('galliffet', 'FRA', 'Gaston de Galliffet', null, ['guerra'], [1899, 1900], {}, 'Generale, alla Guerra nel governo Waldeck-Rousseau (giugno 1899 - maggio 1900), durante il caso Dreyfus.'),
+  m('lansdowne', 'GBR', 'Henry Petty-Fitzmaurice, marchese di Lansdowne', 'conservatori', ['guerra'], [1895, 1900], {}, 'Segretario di Stato per la Guerra nel governo Salisbury (1895-1900), criticato per la guerra anglo-boera.'),
+  m('muravyov', 'RUS', 'Mikhail Muravyov', null, ['esteri'], [1897, 1900], {}, 'Ministro degli Esteri dal 1897 al 1900: promuove la conferenza dell\u2019Aja del 1899.'),
+  m('silvela', 'SPA', 'Francisco Silvela', 'conservatori', ['esteri'], [1899, 1900], {}, 'Presidente del Consiglio dal maggio 1899 e ministro di Stato dal 4 marzo 1899 al 18 aprile 1900.'),
+  m('resad', 'TUR', 'Ahmed Reşad Bey', null, ['finanze'], [1898, 1900], {}, 'Ministro delle Finanze nell\u2019edizione 1899 dello Statesman\u2019s Year-Book. Anni approssimati: non è stata trovata la data di nomina.'),
   // 1891-1900 (H1.1; fonti: Wikipedia, voci di Goßler, Posadowsky-Wehner e Thielmann)
-  m('gossler', 'GER', 'Heinrich von Goßler', null, ['guerra'], [1896, 1903], {}, 'Generale, ministro prussiano della Guerra dal 1896 al 1903.'),
+  m('gossler', 'GER', 'Heinrich von Goßler', null, ['guerra'], [1896, 1903], {}, 'Ministro della Guerra prussiano dal 14 agosto 1896 al 15 agosto 1903 (lista dei ministri della Guerra di Prussia su Wikipedia en); la carica è prussiana, non del Reich.'),
   m('thielmann', 'GER', 'Max von Thielmann', null, ['finanze'], [1897, 1903], {}, 'Segretario di Stato al Tesoro del Reich dal 1897.'),
   m('posadowsky', 'GER', 'Arthur von Posadowsky-Wehner', null, ['interno'], [1897, 1907], {}, 'Segretario di Stato all\'Interno del Reich e vicecancelliere (1897-1907).'),
 
@@ -146,7 +152,7 @@ export const MINISTERS: MinisterSeed[] = [
   m('midhat', 'TUR', 'Midhat Pascià', 'costituzionalisti', ['capo'], [1881, 1883], { rail: 0.03, stability: -1, confidence: -2 }, 'Il padre della costituzione del 1876, inviso al sultano.'),
   m('osman', 'TUR', 'Gazi Osman Pascià', 'palazzo', ['guerra'], [1881, 1900], { quality: 1.04, exhaustion: 0.9 }, 'L\'eroe di Plevna, ministro della Guerra.'),
   // 1891-1900 (H1.1; fonti: Wikipedia, voce di Tevfik Pascià; Ottoman Historians, voce di Mehmed Memduh)
-  m('tevfik', 'TUR', 'Ahmed Tevfik Pascià', null, ['esteri'], [1895, 1909], {}, 'Ministro degli Esteri dal 1895 al 1909.'),
+  m('tevfik', 'TUR', 'Ahmed Tevfik Pascià', null, ['esteri'], [1899, 1909], {}, 'Ministro degli Esteri dal 1899 al 1909. Una fonte (Statesman\'s Year-Book 1899) dà la nomina nel 1895, un elenco di Wikipedia dà Turhan Pascià fino al 1899: da verificare.'),
   m('memduh', 'TUR', 'Mehmed Memduh Pascià', null, ['interno'], [1895, 1908], {}, 'Ministro dell\'Interno dal 1895 al 1908.'),
 
   // --- Spagna ---

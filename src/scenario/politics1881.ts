@@ -79,9 +79,9 @@ export const LEADER_YEARS: Record<string, [number, number]> = {
 
   // Europa minore e Impero ottomano (H2): date dalle fonti citate nel commit; dove una fonte non dà la fine
   // dell'incarico, la voce resta senza anni e vale il ripiego [1881, 1890] di `leaderActive`
-  'AUH:Georg von Schönerer': [1881, 1888], // deputato dal 1873, condannato e privato del mandato nel 1888 (Austria-Forum, AEIOU; Deutsche Biographie)
-  'AUH:Otto Steinwender': [1888, 1918], // al Reichsrat dal 1885, poi capo del Partito tedesco popolare (1896); deputato fino al 1918 (parlament.gv.at, Wikipedia)
-  'AUH:Gustav Groß': [1897, 1918], // nella presidenza del Partito progressista tedesco dopo la scissione della Sinistra unita del 1896-97 (Wikipedia cs ed en)
+  'AUH:Georg von Schönerer': [1881, 1907], // deputato dal 1873, privato del mandato nel 1888, di nuovo deputato dal 1897 al 1907 (Austria-Forum, AEIOU; Deutsche Biographie)
+  'AUH:Otto Steinwender': [1885, 1918], // deputato al Reichsrat dal 1885 (Wikipedia en), fino al 1918 (parlament.gv.at)
+  'AUH:Gustav Groß': [1897, 1918], // presidente del Deutscher Nationalverband (Wikipedia en); inizio e fine approssimati, non verificati
   'SPA:Carlos di Borbone': [1868, 1909], // pretendente carlista dal 1868, guida il movimento fino alla morte nel 1909 (Britannica, Carlism)
   'SPA:Emilio Castelar': [1881, 1899], // repubblicano, morto il 25 maggio 1899 (Wikipedia)
   'BEL:Walthère Frère-Orban': [1881, 1896], // leader liberale fino alla morte il 2 gennaio 1896 (Wikipedia); perde il seggio nel 1894
@@ -89,9 +89,9 @@ export const LEADER_YEARS: Record<string, [number, number]> = {
   'NED:Jan Heemskerk': [1883, 1897], // presidente del Consiglio 1883-1888, morto il 9 ottobre 1897 (Wikipedia, parlement.com)
   'NED:Abraham Kuyper': [1879, 1920], // fondatore e guida dell'Anti-Revolutionaire Partij dal 1879 alla morte nel 1920 (Wikipedia)
   'NED:Herman Schaepman': [1880, 1903], // capo dei cattolici alla Camera dal 1880, morto il 21 gennaio 1903 (Britannica)
-  'SWE:Arvid Posse': [1880, 1901], // primo ministro 1880-1883 per il Partito agrario (Lantmanna), morto il 24 aprile 1901 (Wikipedia)
+  'SWE:Arvid Posse': [1880, 1883], // primo ministro dal 19 aprile 1880 al 13 giugno 1883 (Wikipedia en, government.se); morto nel 1901, ma dal 1883 non guida più il governo
   'SWE:Louis De Geer': [1876, 1896], // primo ministro 1876-1880, morto il 24 settembre 1896 (Wikipedia)
-  'SWE:Erik Gustaf Boström': [1891, 1907], // primo ministro 1891-1900 e 1902-1905, morto il 21 febbraio 1907 (Wikipedia, government.se); veniva dal partito Lantmanna
+  'SWE:Erik Gustaf Boström': [1891, 1907], // primo ministro 1891-1900 (government.se); partito Lantmanna (infobox di Wikipedia en); morto il 21 febbraio 1907
   'SWE:Adolf Hedin': [1881, 1905], // liberale, deputato dell'Andra kammaren quasi senza interruzioni dal 1870 alla morte (Wikipedia sv, Svenskt biografiskt lexikon); senza un partito liberale organizzato prima del 1900
   'DEN:Jacob Estrup': [1875, 1913], // capo di Højre, premier fino al 1894 e poi ancora influente; morto nel 1913 (Britannica, Wikiwand)
   'GRE:Epameinondas Deligiorgis': [1875, 1879], // morto il 14 maggio 1879 (Wikipedia): nel 1881 non può guidare il partito
@@ -110,7 +110,7 @@ export const LEADER_YEARS: Record<string, [number, number]> = {
   'GBR:John Redmond': [1891, 1918], // guida la fazione parnellita dal 1891 e il partito unito dal 1900, fino alla morte (Britannica, ADB)
   'ITA:Felice Cavallotti': [1886, 1898], // capo dell'estrema dal 1886, ucciso in duello il 6 marzo 1898 (Britannica, Wikipedia)
   'ITA:Ettore Sacchi': [1898, 1924], // guida l'estrema radicale dopo Cavallotti (Wikipedia en; Comune di Cremona)
-  'TUR:Ahmed Rıza': [1895, 1911], // guida i Giovani Turchi dall'esilio di Parigi (Wikipedia, Committee of Union and Progress)
+  'TUR:Ahmed Rıza': [1897, 1908], // leader del Comitato Unione e Progresso dal 1897 al 1908 (infobox di Wikipedia en, «Committee of Union and Progress»); esule a Parigi
 
   // Tunisia: primi ministri del bey (Wikipedia, «List of prime ministers of Tunisia»)
   'TUN:Mustafa ibn Ismail': [1878, 1881], // in carica dal 24 agosto 1878 al 12 settembre 1881
@@ -280,8 +280,8 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   SWE: {
     regime: 'constitutional', crown: true, election: [1881, 9, 1], term: 3,
     parties: [
-      p('lantmanna', 'Partito agrario (Lantmanna)', 'agrario', 0.8, ['Arvid Posse'], 55),
-      p('ministeriali', 'Ministeriali', 'conservatore', 1.2, ['Louis De Geer', 'Erik Gustaf Boström'], 35),
+      p('lantmanna', 'Partito agrario (Lantmanna)', 'agrario', 0.8, ['Arvid Posse', 'Erik Gustaf Boström'], 55),
+      p('ministeriali', 'Ministeriali', 'conservatore', 1.2, ['Louis De Geer'], 35),
       p('liberali', 'Liberali', 'liberale', -1, ['Adolf Hedin'], 10),
     ],
     gov: ['lantmanna'], head: 'Arvid Posse',
