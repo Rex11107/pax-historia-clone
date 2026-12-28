@@ -19,8 +19,8 @@ const short = (d: number | undefined) => (d === undefined ? 'mai' : formatDate(d
 // ancore della corte 00 (principio 3) che il motore rappresenta, con la data storica
 const ANCHORS = ['Tunisi (1881)', 'Tel el-Kebir (1882)', 'Khartum (1885)', 'Ancón (1883)', 'Congo (1885)', 'Sudan (1898)', 'Samori (1898)'];
 if (process.argv.includes('--intestazione')) {
-  console.log(`| seme | ${ANCHORS.join(' | ')} | Tunisi: chi e come | guerre coloniali | stessa coppia entro 3 anni | senza condizioni | protettorati impossibili | anni senza eventi coloniali (max) |`);
-  console.log(`|${'---|'.repeat(ANCHORS.length + 7)}`);
+  console.log(`| seme | ${ANCHORS.join(' | ')} | Tunisi: chi e come | guerre coloniali | stessa coppia entro 3 anni | senza condizioni | ritiri | protettorati impossibili | anni senza eventi coloniali (max) |`);
+  console.log(`|${'---|'.repeat(ANCHORS.length + 8)}`);
 }
 
 for (const seed of seeds) {
@@ -30,12 +30,14 @@ for (const seed of seeds) {
   let tunisHow = '—';
   const colonialDays: number[] = [];
   const colonialWars: { pair: string; day: number }[] = [];
-  let unconditional = 0;
+  let unconditional = 0, withdrawn = 0; // i ritiri (campagna fallita) sono contati a parte, non fra le paci a vuoto
   const impossible: string[] = [];
   const pacific = s.wars.find((x) => x.attackers.includes('CHL'));
   const isColonial = (e: GameEvent) => /impresa coloniale/.test(e.text);
   while (s.day < END) {
     const events = runTurn(w).events;
+    const gone = events.filter((e) => /richiama la spedizione/.test(e.text)).length;
+    withdrawn += gone; unconditional -= gone;
     for (const e of events) {
       if (e.type === 'colonial' || e.type === 'expedition' || isColonial(e)) colonialDays.push(s.day);
       if (e.type === 'war_declared' && isColonial(e)) colonialWars.push({ pair: [...e.nations].slice(0, 2).sort().join('-'), day: s.day });
@@ -62,5 +64,5 @@ for (const seed of seeds) {
   const repeats = colonialWars.filter((x, i) => colonialWars.some((y, j) => j < i && y.pair === x.pair && x.day - y.day < 3 * 365)).length;
   const days = [0, ...colonialDays, END].sort((a, b) => a - b);
   const gap = Math.max(...days.slice(1).map((d, i) => d - days[i])) / 365;
-  console.log(`| ${seed} | ${ANCHORS.map((k) => short(at[k])).join(' | ')} | ${tunisHow} | ${colonialWars.length} | ${repeats} | ${unconditional} | ${impossible.join(', ') || '0'} | ${gap.toFixed(1)} |`);
+  console.log(`| ${seed} | ${ANCHORS.map((k) => short(at[k])).join(' | ')} | ${tunisHow} | ${colonialWars.length} | ${repeats} | ${unconditional} | ${withdrawn} | ${impossible.join(', ') || '0'} | ${gap.toFixed(1)} |`);
 }

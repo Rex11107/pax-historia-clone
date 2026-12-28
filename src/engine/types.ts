@@ -206,6 +206,8 @@ export interface War {
   /** ancora storica (corte 00, principio 3): fino a questo giorno chi perde resiste e rifiuta di cedere; la pace
    *  arriva prima solo se una delle due parti è sfinita (la Guerra del Pacifico fino ad Ancón, ottobre 1883) */
   resistance?: number;
+  /** guerra coloniale: obiettivo, corpo di spedizione e limiti (corte 00, principio 5) */
+  campaign?: import('./campaign').Campaign;
 }
 
 export interface Policies {

@@ -12,7 +12,7 @@ Quasi tutto è 🔴: si cambiano numeri che muovono l'intera simulazione.
 | ~~Economia (03)~~ fatto (ramo `bil/economia`, esito in fondo) | punti 6-11 del verdetto | `scripts/sim/bilanci.mts` |
 | ~~Guerra (01)~~ fatto (#40, esito sotto) | fuoco tecnologico; malattia e clima; rifornimento per km; occupazione dopo una sosta; assedi a contatore; artiglieria proporzionata | battaglie e perdite plausibili nelle guerre del rapporto |
 | ~~Intelligenza (02)~~ fatto (#38, esito sotto) | piano per gruppi con un obiettivo per fronte; guarnigioni; arruolamento a debito. Dopo B4: il Cile manda l'esercito sull'altopiano (Tarma), dove muore senza rifornimenti, e perde la Guerra del Pacifico nel 1881; con il Regno Unito in guerra coloniale pianificano anche i trenta Stati indiani (141 ms a turno contro 106) | nessun fronte sguarnito; Guerra del Pacifico verso il 1883 (l'ancora di Ancón c'è già, `War.resistance`); tempo del turno di nuovo vicino a `main` |
-| Coloniale (00): **regolamento di Berlino fatto** (#43, esito sotto); **restano** guerra coloniale come campagna con un fronte per coppia (passo 4) e la riconquista del Sudan | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-3 per seme), 0 fasi ripetute; Sudan compiuto (dopo B4: mai) |
+| ~~Coloniale (00)~~ fatto: regolamento di Berlino (#43), campagne e Sudan (ramo `bil/coloniale-2`, esito in fondo) | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-3 per seme), 0 fasi ripetute; Sudan compiuto (dopo B4: mai) |
 | ~~Politica (05)~~ fatto (#41, esito sotto) | frequenza delle crisi per paese: troppe nei Paesi Bassi e in Belgio (legislatura di 2 anni), nessuna in Italia, Spagna (manca il turno) e Russia; Belgio col Congo −2,6 di stabilità (obiettivo meno di −2) | `scripts/sim/governi.mts`: governi per paese vicini a quelli storici (scheda B3, tabella delle misure) |
 | ~~Costruzione e ricerca (04)~~ fatto (#42, esito sotto) | IA che costruisce per valore, patti dell'IA, velocità legata alla massa economica, conoscenze del 1881 per paese; costi e tempi delle opere rifatti dopo l'economia (ramo `bil/opere`, esito in fondo); `provinceCapacity` resta (decisione sotto) | `scripts/sim/costruzione.mts` |
 
@@ -240,7 +240,7 @@ I costi per livello sono una scelta di gioco ancorata a questi ordini di grandez
 
 | indicatore | prima | dopo |
 |---|---|---|
-| livelli di ferrovia, 1881 → 1899 (Europa storica: circa +60% di km) | +46% | +57% |
+| livelli di ferrovia, 1881 → 1899 (dieci paesi europei, 1880-1900: da 151.973 a 257.743 km, +70%; Modern History Sourcebook, Fordham) | +46% | +57% |
 | livelli di bonifiche / industria tessile / chimica | 7→508 / 61→431 / 14→279 | 7→132 / 61→200 / 14→96 |
 | industria nel 1899: Russia, Italia, Austria-Ungheria | 65, 68, 82 | circa 50, 53, 66 |
 | spesa in opere delle grandi potenze, quota delle entrate | 2-5% | 2-5% |
@@ -249,3 +249,35 @@ I costi per livello sono una scelta di gioco ancorata a questi ordini di grandez
 
 Traguardi coloniali invariati sui semi `regnum` e `a`. La spesa in opere resta bassa rispetto alla storia (la Francia di Freycinet
 arrivò oltre il 10% delle entrate): per alzarla va cambiato come l'IA divide l'avanzo, non il prezzo.
+
+## Esito dell'area coloniale, seconda parte: le campagne (ramo `bil/coloniale-2`, 28 dicembre 2026)
+
+La guerra coloniale dell'IA è ora una campagna (`src/engine/campaign.ts`, `War.campaign`; corte 00, principio 5 e passo 4).
+
+| cosa | com'è stato fatto |
+|---|---|
+| corpo di spedizione | il doppio dei difensori, fra 15.000 e 60.000 uomini, coi rinforzi al più 90.000; il resto dell'esercito non si muove. Parte da una base accanto al nemico, nostra o di un soggetto che combatte con noi, anche per mare |
+| un fronte solo | segue il signore soltanto il soggetto entro tre passi dal teatro (l'Egitto, non i principi indiani) |
+| rifornimenti | le terre e i porti dei soggetti che combattono con noi sono retrovia (`supply.ts`) |
+| fine | vittoria con la capitale e un settimo dell'obiettivo, o sei decimi dell'obiettivo: concede tutto (protettorato, annessione o cessione). A tempo scaduto (un anno e mezzo, tre per un'ancora), o con troppe perdite, si firma per ciò che si è occupato; chi non ha preso nulla si ritira |
+| Samori | prima del 1886 solo trattati limitati; il Sudan francese non è compiuto finché il Uassulu è indipendente (`until`) |
+| Stati europei | mai campagne contro di loro (principio 7): Londra ne apriva due contro il Portogallo, con oltre 280.000 caduti |
+| difensore | arruola fino a un quinto oltre l'esercito di pace (54.000 mahdisti; a Omdurman erano circa 52.000) |
+
+**Misure** (`traguardi.mts`, semi `regnum`, `a`, `b`, `c`; prima → dopo):
+
+| indicatore | prima | dopo |
+|---|---|---|
+| Sudan (storia: 1896-1898) | mai | dicembre 1896, agosto 1897, ottobre 1896, gennaio 1897 |
+| Samori soggetto | 1886-1898 | luglio 1892, gennaio 1886, marzo 1888, gennaio 1886 |
+| Congo | 1884-1885 | febbraio-ottobre 1885 |
+| paci senza condizioni | 0-3 per seme | 0; un ritiro in un seme su quattro |
+| guerre coloniali | 11-22 per seme | 6-9 |
+| anni di fila senza eventi coloniali (massimo) | 3,7 | 2,6 |
+| turno medio nel rapporto (stessa macchina) | 123 ms | 93 ms |
+| governi del Regno Unito, seme `regnum` | 13 | 10 (banda 4-10) |
+
+**Limiti**: vale per le guerre dell'IA; quelle dichiarate dal giocatore restano com'erano. La riconquista dura da cinque a undici mesi
+invece di due anni e mezzo, perché la ferrovia nel deserto non va costruita. Il Regno Unito annette tutto lo Stato mahdista, Darfur
+compreso (nella storia nel 1916). L'esercito britannico scende da 130.000 a 99.000 uomini nel 1899 e il risparmio sale al 18%: da
+guardare. Stagioni secche, resistenza nei protettorati e interfaccia «Agenda e fronti» restano alla fase D.

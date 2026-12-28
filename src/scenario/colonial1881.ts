@@ -45,6 +45,10 @@ export interface InterestSeed {
   /** ancora storica (corte 00, principio 3: solo fatti quasi certi): nella finestra l'urgenza spinge anche la
    *  spedizione armata, e una via aperta non si raffredda. Decide l'azione, mai l'esito */
   anchor?: boolean;
+  /** quota di province che completa l'interesse, se non basta la regola generale (0,8) */
+  enough?: number;
+  /** stati senza la cui fine (o sottomissione) l'interesse non è compiuto: Samori per il Sudan francese (corte 00, principio 3) */
+  until?: Tag[];
   /** regolamento internazionale (corte 00, principio 3: «Congo e coste 1884-86»): a questa data le potenze
    *  riconoscono all'attore le terre senza padrone dell'interesse, se nessuna causa di partita lo impedisce
    *  (una guerra europea dell'attore: allora aspetta). Solo in modalità storica e mai per il giocatore */
@@ -69,7 +73,7 @@ export const INTERESTS_1881: InterestSeed[] = [
 
   // --- Francia ---
   { id: 'fra-tunisia', nation: 'FRA', stage: 1, name: 'Il protettorato di Tunisi', desc: 'Il trattato del Bardo (maggio 1881), con il pretesto dei Krumiri.', modern: ['TUN'], paths: ['protettorato', 'guerra'], weight: 1, window: [1881, 1882], excludes: ['ita-tunisia'], anchor: true },
-  { id: 'fra-sudan', nation: 'FRA', stage: 1, name: 'Il Sudan francese', desc: 'Dal Senegal al Niger: Toucouleur, Timbuctù (1894), Samori (trattato di Bissandugu, marzo 1887; catturato nel settembre 1898).', modern: ['SEN', 'MLI', 'GIN', 'BFA', 'MRT'], paths: ['occupazione', 'guerra', 'protettorato'], weight: 0.9, window: [1881, 1900] },
+  { id: 'fra-sudan', nation: 'FRA', stage: 1, name: 'Il Sudan francese', desc: 'Dal Senegal al Niger: Toucouleur, Timbuctù (1894), Samori (trattato di Bissandugu, marzo 1887; catturato nel settembre 1898).', modern: ['SEN', 'MLI', 'GIN', 'BFA', 'MRT'], paths: ['occupazione', 'guerra', 'protettorato'], weight: 0.9, window: [1881, 1900], until: ['WAS'] },
   { id: 'fra-congo', nation: 'FRA', stage: 1, name: 'Il Congo francese', desc: 'I trattati di Brazza con il Makoko dei Teke (1880) e l\'Ogooué.', modern: ['GAB', 'COG', 'CAF'], paths: ['protettorato', 'occupazione'], weight: 0.8, window: [1882, 1891], settle: { year: 1885, month: 3, text: 'Convenzione franco-congolese (primavera 1885): riconosciuti i trattati di Brazza, la riva destra del fiume e l\'Ogooué restano alla Francia' } },
   { id: 'fra-obock', nation: 'FRA', stage: 1, name: 'Obock e Gibuti', desc: 'Comprata ai sultani dancali nel 1862, occupata dal 1884: lo scalo per l\'Indocina.', modern: ['DJI'], paths: ['protettorato', 'acquisto'], weight: 0.7, window: [1884, 1896] },
   { id: 'fra-madagascar', nation: 'FRA', stage: 1, name: 'Il Madagascar', desc: 'Protettorato dopo la guerra del 1883-85, annessione nel 1896.', modern: ['MDG'], paths: ['protettorato', 'guerra'], weight: 0.8, window: [1883, 1896] },
@@ -87,7 +91,7 @@ export const INTERESTS_1881: InterestSeed[] = [
   { id: 'gbr-zanzibar', nation: 'GBR', stage: 1, name: 'Zanzibar', desc: 'Il protettorato del 1890, scambiato con Helgoland.', names: ['Zanzibar', 'Mombasa', 'Lindi'], paths: ['protettorato', 'guerra'], weight: 0.7, window: [1890, 1896] },
   { id: 'gbr-rodesia', nation: 'GBR', stage: 1, name: 'Bechuanaland e Rhodesia', desc: 'Rhodes e la British South Africa Company: la via del Capo verso nord.', modern: ['BWA', 'ZWE', 'ZMB', 'MWI'], paths: ['protettorato', 'guerra', 'occupazione'], weight: 0.85, window: [1885, 1900], excludes: ['por-mappa-rosa'] },
   { id: 'gbr-aden', nation: 'GBR', stage: 1, name: 'Il protettorato di Aden', desc: 'I trattati con i sultani dell\'Hadramaut e di Lahej.', names: ['Lahej', 'Shabwa', 'Mukalla', 'Mahra', 'Socotra'], paths: ['protettorato', 'occupazione'], weight: 0.6, window: [1886, 1914] },
-  { id: 'gbr-sudan', nation: 'GBR', stage: 2, name: 'La riconquista del Sudan', desc: 'Kitchener a Omdurman (1898): il condominio anglo-egiziano.', modern: ['SDN', 'SDS'], paths: ['guerra', 'occupazione'], weight: 0.6, window: [1896, 1899], requires: ['gbr-egitto'], anchor: true },
+  { id: 'gbr-sudan', nation: 'GBR', stage: 2, name: 'La riconquista del Sudan', desc: 'Kitchener a Omdurman (1898): il condominio anglo-egiziano.', modern: ['SDN', 'SDS'], paths: ['guerra', 'occupazione'], weight: 0.6, window: [1896, 1899], requires: ['gbr-egitto'], anchor: true, enough: 0.6 },
   { id: 'gbr-boeri', nation: 'GBR', stage: 2, name: 'Le repubbliche boere', desc: 'La guerra del 1899-1902.', names: ['Pretoria', 'Potchefstroom', 'Waterberg', 'Zoutpansberg', 'Lydenburg', 'Wakkerstroom', 'Bloemfontein', 'Kroonstad', 'Harrismith'], paths: ['guerra'], weight: 0.5, window: [1899, 1902] },
   { id: 'gbr-somalia-int', nation: 'GBR', stage: 2, name: 'L\'interno somalo', desc: 'L\'Haud, i Dulbahante e i Uarsangheli.', names: ['Haud', 'Dulbahante', 'Uarsangheli'], paths: ['protettorato', 'occupazione'], weight: 0.4, window: [1886, 1920], requires: ['gbr-somaliland'] },
   { id: 'gbr-tanganica', nation: 'GBR', stage: 3, name: 'Dal Capo al Cairo', desc: 'L\'anello mancante: le terre fra i Grandi Laghi e il Nyasa.', modern: ['TZA', 'RWA', 'BDI'], paths: ['occupazione', 'guerra', 'protettorato'], weight: 0.3, window: [1890, 1919], excludes: ['ger-africa-orientale'] },
