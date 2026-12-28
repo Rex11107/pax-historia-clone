@@ -17,6 +17,8 @@ export interface PartySeed {
   /** capi in ordine: il primo guida il partito, gli altri subentrano a un rimpasto */
   leaders: string[];
   share: number;
+  /** partito di uno o più popoli (id di `ethnic1881.ts`): il suo consenso segue le loro terre (corte 05, voce 13) */
+  peoples?: string[];
 }
 
 export interface PoliticsSeed {
@@ -45,6 +47,9 @@ export interface PoliticsSeed {
   /** turno o rotativismo (Spagna, Portogallo): alla crisi di gabinetto la Corona chiama l'opposizione dinastica,
    *  che poi «fa» le elezioni */
   turno?: boolean;
+  /** risultato storico delle prime elezioni del periodo, in % dei seggi (corte 05, voce 12): il primo voto di
+   *  quell'anno vi si avvicina per il 70%, il resto lo decide la partita */
+  anchor?: { year: number; shares: Record<string, number> };
   /** moltiplica il rischio di crisi di fiducia: partiti disciplinati e maggioranze lunghe (i cattolici belgi al
    *  governo dal 1884 al 1914), tarato sul numero storico di governi 1881-1899 */
   crisisScale?: number;
@@ -61,7 +66,7 @@ export const POLITICAL_EVENTS: PoliticalEvent[] = [
 
 export const dayOf = (y: number, m: number, d: number) => Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1881, 0, 1)) / 86400000);
 
-const p = (id: string, name: string, program: Program, axis: number, leaders: string[], share: number): PartySeed => ({ id, name, program, axis, leaders, share });
+const p = (id: string, name: string, program: Program, axis: number, leaders: string[], share: number, peoples?: string[]): PartySeed => ({ id, name, program, axis, leaders, share, peoples });
 
 /**
  * Anni in cui un capo di partito senza scheda di ministro può guidare un governo (fino alla morte, al ritiro o alla
@@ -167,6 +172,8 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   },
   ITA: {
     regime: 'parliamentary', crown: true, majoritarian: true, managed: 3, election: [1882, 10, 29], term: 5, cabinetYears: 1.3,
+    // 29 ottobre 1882, 508 seggi: Sinistra 289 più 19 dissidenti, Destra 147, Estrema 44 (Wikipedia en, «1882 Italian general election»)
+    anchor: { year: 1882, shares: { sinistra: 60.6, destra: 28.9, estrema: 8.7 } },
     parties: [
       p('sinistra', 'Sinistra storica', 'liberale', -0.5, ['Benedetto Cairoli', 'Agostino Depretis', 'Francesco Crispi', 'Giovanni Giolitti'], 60),
       p('destra', 'Destra storica', 'conservatore', 1, ['Marco Minghetti', 'Quintino Sella', 'Antonio di Rudinì', 'Luigi Pelloux'], 36),
@@ -175,7 +182,10 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     gov: ['sinistra'], head: 'Benedetto Cairoli',
   },
   FRA: {
-    regime: 'parliamentary', majoritarian: true, election: [1881, 8, 21], term: 4, cabinetYears: 2.5,
+    regime: 'parliamentary', majoritarian: true, election: [1881, 8, 21], term: 4, cabinetYears: 0.9, // una ventina di ministeri fra il 1881 e il 1899
+    // agosto 1881, 545 seggi: Unione repubblicana 204, Sinistra repubblicana 168, Centro-sinistra 39; estrema 46;
+    // bonapartisti 46 e monarchici 42 (Wikipedia en, «1881 French legislative election»)
+    anchor: { year: 1881, shares: { opportunisti: 75.4, radicali: 8.4, destra: 16.1 } },
     parties: [
       p('opportunisti', 'Repubblicani opportunisti', 'liberale', -0.5, ['Jules Ferry', 'Léon Gambetta', 'Charles de Freycinet', 'Maurice Rouvier', 'Alexandre Ribot', 'Charles Dupuy', 'Jules Méline'], 50),
       p('radicali', 'Radicali', 'radicale', -1.5, ['Henri Brisson', 'Charles Floquet', 'René Goblet', 'Léon Bourgeois', 'Georges Clemenceau'], 11),
@@ -188,19 +198,22 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     parties: [
       p('liberali', 'Liberali', 'liberale', -0.5, ['William Gladstone', 'Lord Rosebery', 'Lord Hartington'], 54),
       p('conservatori', 'Conservatori', 'conservatore', 1, ['Lord Salisbury', 'Sir Stafford Northcote', 'Arthur Balfour'], 36),
-      p('homerule', 'Home Rule irlandese', 'minoranze', -1, ['Charles Stewart Parnell', 'John Redmond'], 10),
+      p('homerule', 'Home Rule irlandese', 'minoranze', -1, ['Charles Stewart Parnell', 'John Redmond'], 10, ['irlandesi']),
     ],
     gov: ['liberali'], head: 'William Gladstone',
   },
   GER: {
     regime: 'constitutional', crown: true, fixedHead: true, election: [1881, 10, 27], term: 3,
+    // 27 ottobre 1881, 397 seggi: Centro 100, conservatori 50 più Partito del Reich 28, nazionalliberali 47,
+    // progressisti 60 più Unione liberale 46, SPD 12, il resto alle minoranze (Wikipedia, «1881 German federal election»)
+    anchor: { year: 1881, shares: { conservatori: 19.6, nazionalliberali: 11.8, zentrum: 25.2, progressisti: 26.7, spd: 3, minoranze: 13.6 } },
     parties: [
       p('conservatori', 'Conservatori', 'conservatore', 1.5, ['Otto von Helldorff', 'Otto von Manteuffel'], 29),
       p('nazionalliberali', 'Nazionalliberali', 'liberale', 0.3, ['Rudolf von Bennigsen', 'Ernst Bassermann'], 25),
       p('zentrum', 'Zentrum cattolico', 'clericale', 0.8, ['Ludwig Windthorst', 'Franz von Ballestrem'], 24),
       p('progressisti', 'Liberali progressisti', 'radicale', -1, ['Eugen Richter'], 7),
       p('spd', 'Socialdemocratici', 'socialista', -2, ['August Bebel'], 2),
-      p('minoranze', 'Polacchi, alsaziani, guelfi', 'minoranze', 0, ['deputati delle minoranze'], 13),
+      p('minoranze', 'Polacchi, alsaziani, guelfi', 'minoranze', 0, ['deputati delle minoranze'], 13, ['polacchi', 'alsaziani', 'danesi']),
     ],
     gov: ['conservatori', 'zentrum'], head: 'Otto von Bismarck',
   },
@@ -233,6 +246,9 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   },
   SPA: {
     regime: 'parliamentary', crown: true, managed: 25, election: [1881, 8, 21], term: 5, cabinetYears: 3.5, turno: true,
+    // 21 agosto 1881, 392 seggi: liberali 300, conservatori 62, repubblicani 22 (tabella di Wikipedia «Spanish general
+    // election, 1881»; altre fonti danno fra 48 e 65 conservatori)
+    anchor: { year: 1881, shares: { fusionisti: 76.5, conservatori: 15.8, repubblicani: 5.6, carlisti: 1 } },
     parties: [
       p('conservatori', 'Conservatori', 'conservatore', 1, ['Antonio Cánovas del Castillo', 'Francisco Silvela'], 75),
       p('fusionisti', 'Liberali fusionisti', 'liberale', -0.5, ['Práxedes Mateo Sagasta'], 15),

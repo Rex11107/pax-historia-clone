@@ -5,7 +5,7 @@
 import type { GameState, MapData } from './types';
 
 /** Versione della forma dello stato. Si alza di uno a ogni cambiamento che un salvataggio vecchio non ha. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /**
  * Impronta della mappa: numero di province e centri arrotondati al decimo di grado. Cambia se le province si
@@ -52,6 +52,8 @@ const STEPS: Record<number, (s: Raw, map: MapData) => void> = {
   // 3 → 4 (fase C): sulla stabilità le colonie pesano ancora a metà (`COLONIAL_STABILITY`): stesso motivo, il
   // riferimento si ricalcola
   3: (s) => { delete s.ethnicBase; },
+  // 4 → 5 (fase C): in Austria i polacchi pesano la metà fra i popoli estranei: il riferimento si ricalcola
+  4: (s) => { delete s.ethnicBase; },
 };
 
 export interface Migrated { state: GameState; warnings: string[] }

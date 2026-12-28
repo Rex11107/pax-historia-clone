@@ -43,7 +43,7 @@ Il piano completo e le sue ragioni sono in [`docs/corti/PIANO.md`](../corti/PIAN
 
 ## Misure di riferimento (dopo C, politica)
 
-Governi in 19 anni (`governi.mts`, semi `regnum` e `b`): Italia 8-12, Francia 14-15, Regno Unito 4-10, Spagna 6-8, Paesi Bassi 6-7, Belgio 4-5, Russia 6 (con l'assassinio di Alessandro II).
+Governi in 19 anni (`governi.mts`, semi `regnum` e `b`): Italia 8-12, Francia 15-21 (dal 28 dicembre), Regno Unito 4-10, Spagna 6-8, Paesi Bassi 6-7, Belgio 4-5, Russia 6 (con l'assassinio di Alessandro II).
 
 Servono a capire se un blocco ha rotto o rallentato qualcosa.
 

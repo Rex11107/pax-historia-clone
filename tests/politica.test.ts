@@ -4,6 +4,8 @@ import { runTurn } from '../src/engine/turn';
 import { baseWeariness, setPolicy } from '../src/engine/economy';
 import { declareWar } from '../src/engine/diplomacy';
 import * as P2 from '../src/engine/politics';
+import { dayOf } from '../src/scenario/politics1881';
+import { foreignness } from '../src/engine/ethnic';
 import type { GameEvent } from '../src/engine/types';
 import { MAP } from './helpers';
 
@@ -182,6 +184,7 @@ describe('politica che conta (corte 05)', () => {
     const P = await import('../src/engine/politics');
     const w = newGame(MAP, 'SMR');
     const spa = P.politicsOf(w, 'SPA')!;
+    w.state.day = dayOf(1884, 4, 27); // il voto del 1881 ha il suo ancoraggio storico
     for (const p of spa.parties) p.pop = p.id === 'conservatori' ? 40 : p.id === 'fusionisti' ? 50 : 5;
     P.holdElection(w, 'SPA', spa, []);
     expect(spa.parties.find((p) => p.id === 'conservatori')!.seats).toBeGreaterThan(50); // l'encasillado fa il voto
@@ -357,5 +360,59 @@ describe('ministri fino al 1900 (H1, dati)', () => {
       }
     }
     expect(gaps.sort()).toEqual([...OPEN].sort());
+  });
+});
+
+describe('voto: ancoraggi, operai e nazionalità (corte 05, voci 12 e 13)', () => {
+  const quota = (ps: P2.PoliticsState, id: string) => ps.parties.find((p) => p.id === id)!.seats;
+  const vota = (tag: string, data: [number, number, number]) => {
+    const w = newGame(MAP, 'SMR');
+    const ps = P2.politicsOf(w, tag)!;
+    w.state.day = dayOf(...data);
+    P2.holdElection(w, tag, ps, []);
+    return ps;
+  };
+
+  it('le prime elezioni del 1881-82 stanno vicine al risultato storico', () => {
+    const ger = vota('GER', [1881, 10, 27]);
+    expect(quota(ger, 'progressisti')).toBeGreaterThan(20);
+    expect(quota(ger, 'nazionalliberali')).toBeLessThan(17);
+    expect(quota(vota('FRA', [1881, 8, 21]), 'opportunisti')).toBeGreaterThan(65);
+    expect(quota(vota('ITA', [1882, 10, 29]), 'sinistra')).toBeGreaterThan(55);
+    expect(quota(vota('SPA', [1881, 8, 21]), 'fusionisti')).toBeGreaterThan(55);
+  });
+
+  it('dopo il primo voto l\'ancoraggio non agisce più', () => {
+    const fra = vota('FRA', [1885, 10, 4]);
+    expect(quota(fra, 'opportunisti')).toBeLessThan(65);
+  });
+
+  it('i socialisti crescono con l\'industria negli anni', () => {
+    const w = newGame(MAP, 'SMR');
+    const ps = P2.politicsOf(w, 'GER')!;
+    const spd = () => ps.parties.find((p) => p.id === 'spd')!.pop;
+    const assesta = (anno: number) => { w.state.day = dayOf(anno, 3, 1); for (let i = 0; i < 40; i++) P2.drift(w, 'GER', ps); return spd(); };
+    const prima = assesta(1882);
+    const dopo = assesta(1898);
+    expect(dopo).toBeGreaterThan(prima + 5);
+  });
+
+  it('il partito di un popolo cresce con la repressione e cala se le sue terre si perdono', () => {
+    const run = (prepara: (w: ReturnType<typeof newGame>) => void) => {
+      const w = newGame(MAP, 'SMR');
+      const ps = P2.politicsOf(w, 'GBR')!;
+      prepara(w);
+      for (let i = 0; i < 40; i++) P2.drift(w, 'GBR', ps);
+      return ps.parties.find((p) => p.id === 'homerule')!.pop;
+    };
+    const quieto = run((w) => { w.state.nations.GBR.policies.press = 'free'; });
+    const censura = run((w) => { w.state.nations.GBR.policies.press = 'censored'; });
+    const persa = run((w) => { for (const p of w.map.provinces) if (p.modern === 'IRL') w.state.owner[p.id] = 'FRA'; });
+    expect(censura).toBeGreaterThan(quieto + 0.5);
+    expect(persa).toBeLessThan(quieto - 3);
+  });
+
+  it('per l\'Austria i polacchi sono un popolo di casa a metà', () => {
+    expect(foreignness('AUH', 'polacchi')).toBe(0.5);
   });
 });

@@ -9,6 +9,8 @@ import { dayOf, genericPolitics, LEADER_YEARS, POLITICAL_EVENTS, POLITICS, type 
 import { MINISTERS } from '../scenario/ministers1881';
 import { ministerEffects, reshuffleCabinet } from './ministers';
 import { techEffects } from './research';
+import { industryOf } from './construction';
+import { composition } from './ethnic';
 import { UNREST } from './economy';
 import type { GameEvent, Tag } from './types';
 import { clamp, dateOf, emit, formatDate, rand, warsOf, type World } from './world';
@@ -197,14 +199,53 @@ export function confidence(w: World, tag: Tag, ps: PoliticsState): number {
   return clamp(Math.round(c * 10) / 10, 0, 100);
 }
 
+/** quanto vale il risultato storico nel primo voto del periodo */
+export const ANCHOR_WEIGHT = 0.7;
+
+// gli abitanti di un popolo nelle terre di un padrone si contano a ogni settimana di deriva: quelli del 1881 (dai
+// padroni scritti nella mappa) si tengono in cache per mappa, quelli di oggi si ricontano, così non serve stato salvato
+const people1881 = new WeakMap<object, Map<string, number>>();
+function peopleCount(w: World, tag: Tag, peoples: string[], owner: (p: number) => Tag): number {
+  let tot = 0;
+  for (const p of w.map.provinces) {
+    if (owner(p.id) !== tag) continue;
+    for (const c of composition(w, p.id)) if (peoples.includes(c.eth)) tot += p.pop * (c.share / 100);
+  }
+  return tot;
+}
+
+/**
+ * Consenso di base di un partito nazionale (corte 05, voce 13): la sua quota del 1881 in proporzione agli abitanti
+ * del suo popolo che lo Stato governa ancora (o ha preso), più la tensione: censura, tasse alte, mobilitazione,
+ * stanchezza di guerra. `null` per gli altri partiti.
+ */
+function nationalTarget(w: World, tag: Tag, p: Party): number | null {
+  const seed = POLITICS[tag]?.parties.find((x) => x.id === p.id);
+  if (!seed?.peoples) return null;
+  const peoples = seed.peoples;
+  let cache = people1881.get(w.map);
+  if (!cache) people1881.set(w.map, (cache = new Map()));
+  const key = `${tag}:${p.id}`;
+  let base = cache.get(key);
+  if (base === undefined) cache.set(key, (base = peopleCount(w, tag, peoples, (i) => w.map.provinces[i].owner)));
+  const ratio = base ? Math.min(1.5, peopleCount(w, tag, peoples, (i) => w.state.owner[i]) / base) : 1;
+  const n = w.state.nations[tag];
+  const tension = (n.policies.press === 'censored' ? 4 : 0) + (n.policies.tax === 'high' ? 3 : 0)
+    + (n.policies.mobilization === 'full' ? 2 : 0) + n.warExhaustion * 0.05;
+  return (seed.share + tension) * ratio;
+}
+
 /** Consenso: ogni settimana i partiti si muovono verso un obiettivo che dipende dallo stato del paese. */
-function drift(w: World, tag: Tag, ps: PoliticsState) {
+export function drift(w: World, tag: Tag, ps: PoliticsState) {
   const s = w.state, n = s.nations[tag];
   const war = warsOf(s, tag).length > 0;
   const deficit = (n.lastBudget?.net ?? 0) < 0;
   const censored = n.policies.press === 'censored';
   const target = ps.parties.map((p) => {
-    let t = p.seats;
+    let t = nationalTarget(w, tag, p) ?? p.seats;
+    // i partiti operai crescono con l'industrializzazione (corte 05, voce 12): la SPD passò da 12 seggi nel 1881
+    // a 56 nel 1898
+    if (p.program === 'socialista') t += Math.min(20, (industryOf(w, tag) / 100) * (yearOf(w) - 1881) * 1.2);
     if (ps.gov.includes(p.id)) {
       t -= n.warExhaustion * 0.25 + Math.max(0, 50 - n.stability) * 0.2 + (deficit ? 3 : 0) + (n.policies.tax === 'high' ? 3 : n.policies.tax === 'low' ? -2 : 0);
       t += ps.honeymoon * 0.3;
@@ -262,8 +303,14 @@ export function holdElection(w: World, tag: Tag, ps: PoliticsState, sink: GameEv
   const s = w.state;
   const raw = ps.parties.map((p) => p.pop + (ps.gov.includes(p.id) ? ps.managed ?? 0 : 0) + (rand(s.seed, 'elez', tag, s.day, p.id) - 0.5) * 4);
   const top = Math.max(...raw);
-  const adj = raw.map((v) => Math.max(0.5, ps.majoritarian ? (v === top ? v * 1.15 : v * 0.95) : v));
-  const tot = adj.reduce((a, b) => a + b, 0);
+  let adj = raw.map((v) => Math.max(0.5, ps.majoritarian ? (v === top ? v * 1.15 : v * 0.95) : v));
+  let tot = adj.reduce((a, b) => a + b, 0);
+  // le prime elezioni del periodo (corte 05, voce 12) stanno vicine a quelle storiche
+  const anchor = POLITICS[tag]?.anchor;
+  if (anchor && anchor.year === yearOf(w)) {
+    adj = ps.parties.map((p, i) => Math.max(0.5, (adj[i] / tot) * 100 * (1 - ANCHOR_WEIGHT) + (anchor.shares[p.id] ?? 0) * ANCHOR_WEIGHT));
+    tot = adj.reduce((a, b) => a + b, 0);
+  }
   // il consenso si avvicina ai seggi di un quarto, non li copia (corte 05, capo 4): prima i seggi «fatti» dal governo
   // (encasillado, prefetti) diventavano il consenso del paese, e il voto successivo li ingrandiva ancora
   // con il rinnovo di metà Camera (Paesi Bassi, Belgio) i seggi si muovono solo per metà verso il risultato (fase C,
