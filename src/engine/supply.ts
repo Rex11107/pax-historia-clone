@@ -1,8 +1,27 @@
 import { techEffects } from './research';
-import type { GameEvent, Tag, Unit } from './types';
-import { cacheVersion, industryOf, level, logistics, provinceCapacity } from './construction';
+import { hasSea, seaKm } from './sea';
+import type { GameEvent, Tag, Terrain, Unit } from './types';
+import { cacheVersion, controlled, industryOf, level, logistics, provinceCapacity } from './construction';
 import { allied, canEnter, clamp, emit, enemiesOf, presence, type World, navalOf } from './world';
 import { placeName } from '../scenario/nomiProvince';
+
+/**
+ * Rifornimento per chilometri e terreno (corte 01, capo 4): prima contava i salti fra province, e Vladivostok, Murzuk e
+ * Khartum erano rifornite come la capitale. `SUPPLY_RANGE`: chilometri di carro in pianura ai quali non arriva più nulla.
+ */
+export const SUPPLY_RANGE = 1500;
+/** Sotto questa quota non si va all'attacco: poco più in là (0,35) un'unità è già logora, a 0,25 muore di fame. */
+export const ATTACK_SUPPLY = 0.4;
+const TERRAIN_WEIGHT: Record<Terrain, number> = { plain: 1, hills: 1.3, forest: 1.4, marsh: 1.8, desert: 2, mountain: 2 };
+/** Terra nemica o altrui: le colonne si portano dietro tutto. Terra occupata: retrovia, ma non come casa. */
+const FOREIGN_WEIGHT = 2, OCCUPIED_WEIGHT = 1.5;
+/** Ogni livello di ferrovia riduce il peso dei chilometri: 1/5, 1/9, 1/13. */
+const RAIL_GAIN = 4;
+const SEA_WEIGHT = 0.02;
+/** Quota della portata che costa sbarcare i rifornimenti dove non c'è un porto. */
+const BEACH = 0.25;
+/** In patria, collegati ai depositi, non si scende sotto questa quota. */
+const HOME_FLOOR = 0.65;
 
 /** Livello di rifornimento (0-1) per ogni provincia, dal punto di vista di una nazione. */
 export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array {
@@ -28,15 +47,50 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   // Arica l'esercito che occupava Tarapacá e Lima; prima i porti presi al nemico non rifornivano nessuno
   for (let p = 0; p < n; p++) if (w.map.provinces[p].coast && ((s.controller[p] === tag && (s.owner[p] === tag || naval >= 15)) || (naval >= 30 && helpers.has(s.controller[p]))) && level(w, p, 'porto') >= need) seeds.push(p);
   if (!seeds.length) for (let p = 0; p < n; p++) if (s.controller[p] === tag && s.owner[p] === tag) { seeds.push(p); break; }
-  const core = w.map.hops(seeds, friendly, 200);
-  const lv = new Float32Array(n);
-  const connected: number[] = [];
+  // distanza dai depositi in chilometri di carro in pianura: pesano terreno, piste, ferrovie e terra non nostra
   const L = logistics(w, tag).factor;
-  for (let p = 0; p < n; p++) if (core[p] >= 0) { lv[p] = Math.min(1, (1 - Math.min(0.25, core[p] * 0.01 / L)) * Math.min(1, L + 0.1)); connected.push(p); }
-  // fuori dal territorio amico il rifornimento cala a ogni provincia di distanza
-  const out = w.map.hops(connected, (p) => w.map.passable(p) && canEnter(s, tag, p), 8);
-  const reach = (0.12 + 0.08 * (1 - industryOf(w, tag) / 100)) / L;
-  for (let p = 0; p < n; p++) if (core[p] < 0 && out[p] > 0) lv[p] = Math.max(0, 1 - reach * out[p] - 0.1);
+  // un corpo di spedizione consuma meno di un'armata e costruisce la sua linea avanzando: Kitchener impiegò due anni a
+  // posare la ferrovia da Uadi Halfa ad Atbara (1896-98)
+  const camp = s.wars.find((x) => x.campaign?.by === tag);
+  const range = SUPPLY_RANGE * L * (camp ? Math.min(3, 1.5 + (s.day - camp.startDay) / 365) : 1);
+  // arsenali e grandi fortezze di casa sono depositi quasi quanto la capitale: Mosca, Tula e Varsavia non vivono di carri da Pietroburgo
+  const home0 = w.map.hops(seeds, friendly, 200);
+  const depots = controlled(w, tag).filter((p) => s.owner[p] === tag && home0[p] >= 0 && (level(w, p, 'bellica') >= 1 || level(w, p, 'fortezza') >= 2 || level(w, p, 'ferrovia') >= 3)).map((p): [number, number] => [p, 0.1 * range]);
+  const ok = new Int8Array(n); // 0 non calcolato, 1 nostra, 2 occupata, 3 altrui ma aperta, 4 chiusa
+  const kind = (p: number) => ok[p] || (ok[p] = !w.map.passable(p) ? 4 : friendly(p) ? (isAllied(s.owner[p]) || helpers.has(s.owner[p]) ? 1 : 2) : canEnter(s, tag, p) ? 3 : 4);
+  // le coste lontane si riforniscono con navi che fanno il giro: ogni chilometro di mare pesa poco, ma pesa
+  const home = seeds.includes(cap) && w.map.provinces[cap].coast ? cap : seeds.find((p) => w.map.provinces[p].coast);
+  const from: [number, number][] = [];
+  const bySea = (p: number, extra: number) => { const km = home === undefined || p === home ? 0 : seaKm(w, tag, home, p); if (isFinite(km)) from.push([p, km * SEA_WEIGHT + extra]); };
+  // una costa vale solo se una rotta la unisce a casa: Irkutsk, sul Bajkal, era rifornita come un porto
+  for (const p of seeds) if (p === cap || !w.map.provinces[p].coast || !hasSea(w)) from.push([p, 0]); else bySea(p, 0);
+  // senza un porto si sbarca sulla spiaggia, con le chiatte: il Cile a Pisagua, Ilo e Lurín (1879-81)
+  if (naval >= 15 && hasSea(w)) for (const p of controlled(w, tag)) if (w.map.provinces[p].coast && level(w, p, 'porto') < need && !contested(p)) bySea(p, BEACH * range);
+  const d = w.map.spread([...from, ...depots], (a, e) => {
+    const k = kind(e.to);
+    if (k === 4) return Infinity;
+    const c = e.km * TERRAIN_WEIGHT[w.map.provinces[e.to].terrain] * (e.route ? 1.5 : 1);
+    if (k === 3) return c * FOREIGN_WEIGHT;
+    if (k === 2 || kind(a) !== 1) return c * OCCUPIED_WEIGHT; // ponti e binari distrutti, scorte requisite, colonne da scortare
+    return c / (1 + RAIL_GAIN * Math.min(level(w, a, 'ferrovia'), level(w, e.to, 'ferrovia')));
+  }, range);
+  // chi è collegato ai depositi senza uscire da casa vive anche del paese: scorte locali, mai la fame
+  const linked = w.map.hops(seeds, (p) => kind(p) === 1, 200);
+  const lv = new Float32Array(n);
+  const top = Math.min(1, L + 0.1);
+  for (let p = 0; p < n; p++) {
+    const x = d[p] <= range ? 1 - d[p] / range : 0;
+    // il minimo di casa non dipende dalla logistica: sotto 0,6 non arrivano rinforzi, e in patria devono arrivare
+    const v = linked[p] >= 0 ? Math.max(HOME_FLOOR, x * top) : x * top;
+    if (v > 0) lv[p] = v;
+  }
+  // chi combatte accanto al suo signore mangia dai suoi magazzini: gli egiziani di Kitchener morivano di fame a Suakin,
+  // mentre nello stesso porto sbarcavano i viveri britannici
+  const lord = (s.subjects ?? []).find((x) => x.subject === tag && x.level !== 'tributario')?.overlord;
+  if (lord && s.nations[lord]?.alive && !(s.subjects ?? []).some((x) => x.subject === lord) && s.wars.some((y) => (y.attackers.includes(tag) && y.attackers.includes(lord)) || (y.defenders.includes(tag) && y.defenders.includes(lord)))) {
+    const his = supplyMap(w, lord, pres);
+    for (let p = 0; p < n; p++) if (his[p] > lv[p]) lv[p] = his[p];
+  }
   return lv;
 }
 
@@ -76,7 +130,8 @@ export function updateSupply(w: World, sink: GameEvent[]) {
         const foes = enemiesOf(s, u.nation);
         const at: number[] = [];
         for (const x of s.units) if (foes.has(x.nation)) at.push(x.location);
-        const wkey = `${key}:${logistics(w, u.nation).factor}:${industryOf(w, u.nation)}:${at.sort((a, b) => a - b).join(',')}`;
+        const line = s.wars.some((x) => x.campaign?.by === u.nation) ? Math.floor(s.day / 7) : 0; // la linea di una campagna cresce col tempo
+        const wkey = `${key}:${line}:${logistics(w, u.nation).factor}:${industryOf(w, u.nation)}:${at.sort((a, b) => a - b).join(',')}`;
         const hit = warCache.get(s)?.get(u.nation);
         if (hit && hit.key === wkey) m = hit.map;
         else {

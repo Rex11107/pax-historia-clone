@@ -146,6 +146,22 @@ export class GameMap {
     return d;
   }
 
+  /** Dijkstra da più sorgenti, ognuna col suo costo di partenza; oltre `limit` resta Infinity. */
+  spread(sources: [number, number][], cost: (from: number, e: Edge) => number, limit: number): Float64Array {
+    const d = new Float64Array(this.size).fill(Infinity);
+    const heap = new MinHeap();
+    for (const [p, c] of sources) if (c <= limit && c < d[p]) { d[p] = c; heap.push(c, p); }
+    while (heap.size) {
+      const [du, u] = heap.pop();
+      if (du > d[u]) continue;
+      for (const e of this.adj[u]) {
+        const nd = du + cost(u, e);
+        if (nd <= limit && nd < d[e.to]) { d[e.to] = nd; heap.push(nd, e.to); }
+      }
+    }
+    return d;
+  }
+
   /** Distanza in salti (BFS) da un insieme di sorgenti, limitata a `passable`. */
   hops(sources: number[], passable: (p: number) => boolean, maxHops = 30): Int16Array {
     const out = new Int16Array(this.size).fill(-1);

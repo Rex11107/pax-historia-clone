@@ -3,6 +3,7 @@ import { hasSea, seaKm, seaLine, seaPassages, seaRoute } from './sea';
 import { techEffects } from './research';
 import { level } from './construction';
 import { disengage } from './combat';
+import { mayAnnex } from './colonial';
 import { TERRAIN_SPEED, type Edge } from './map';
 import type { Condition, GameEvent, Order, Unit, UnitType } from './types';
 import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World, navalOf } from './world';
@@ -18,7 +19,7 @@ const STRAIT_DAYS = 2;
 
 // --- trasporto per mare (sbarco) ---
 // Una nazione imbarca truppe in una sua provincia costiera con un porto (o in qualsiasi sua costa se ha una
-// grande marina) e le sbarca su qualsiasi costa in cui può entrare: terra di nessuno, territorio proprio o
+// marina almeno media) e le sbarca su qualsiasi costa in cui può entrare: terra di nessuno, territorio proprio o
 // alleato, nemico in guerra. Così le potenze arrivano in Africa senza un porto vicino (Assab, il Camerun).
 const SEA_KMDAY = 450; // piroscafi da trasporto, carico e scarico compresi
 const SEA_BASE = 3;
@@ -30,7 +31,8 @@ export function canEmbark(w: World, tag: string, p: number): boolean {
   if (!pv.coast || w.state.controller[p] !== tag) return false;
   const naval = navalOf(w, tag);
   if (naval < MIN_NAVAL) return false;
-  return naval >= 30 || level(w, p, 'porto') >= 1;
+  // una marina media carica anche dalla spiaggia, come ci sbarca: l'unico corpo portoghese, sceso a Cabinda, non ripartiva più
+  return naval >= 15 || level(w, p, 'porto') >= 1;
 }
 
 /** Giorni di navigazione fra due province costiere: lungo le zone di mare (con stretti e canali aperti per
@@ -223,7 +225,7 @@ export function occupyDays(w: World, p: number): number {
 /** La provincia è da prendere: nemica (o terra di nessuno) e senza difensori fermi. */
 function hostileGround(w: World, u: Unit, p: number): boolean {
   const s = w.state, ctrl = s.controller[p];
-  if (ctrl !== NOBODY && !atWar(s, u.nation, ctrl)) return false;
+  if (ctrl === NOBODY ? !mayAnnex(w, u.nation, p) : !atWar(s, u.nation, ctrl)) return false;
   return !s.units.some((o) => o.location === p && !o.move?.progress && atWar(s, u.nation, o.nation));
 }
 

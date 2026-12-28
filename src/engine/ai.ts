@@ -3,7 +3,7 @@ import { concludePeace, engineTerms, playerPeace, warScore } from './peace';
 import { aiDemobilize, aiFinances, aiMobilize, budget, loanRoom, recruit, reserveOf, takeLoan } from './economy';
 import { moveCost, planPath } from './orders';
 import { attackPower, defensePower, firepower } from './combat';
-import { supplyMap } from './supply';
+import { ATTACK_SUPPLY, supplyMap } from './supply';
 import { controlled, provinceCapacity } from './construction';
 import { campaignEnd, campaignLost, campaignOrders, campaignUnits } from './campaign';
 import type { GameEvent, Tag, Unit, War } from './types';
@@ -143,8 +143,11 @@ function planNation(w: World, tag: Tag, enemies: Set<Tag>, only: Set<string> | n
   //    spicciolata. I bersagli lontani dai rifornimenti valgono meno (il Cile sull'altopiano peruviano)
   const defPow = new Map<number, number>();
   for (const u of [...s.units].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) if (isEnemy(u.nation) && near.has(u.location)) defPow.set(u.location, (defPow.get(u.location) ?? 0) + defensePower(w, u));
+  // una campagna marcia sulla capitale: tre corpi che inseguono il nemico in tondo lasciano ogni provincia presa alle spalle
+  if (only) { const h = map.hops([...capitals], () => true, 12); for (const x of targets) x.score *= 4 / (1 + (h[x.p] < 0 ? 12 : h[x.p])); }
   for (const x of targets) x.score *= 0.3 + 0.7 * (sup ? sup[x.p] : 1);
-  const order = [...targets].sort((a, b) => b.score - a.score || a.p - b.p);
+  // nessuno marcia dove i viveri non arrivano, salvo per liberare o soccorrere terre proprie o alleate (corte 01, capo 4)
+  const order = targets.filter((x) => !sup || sup[x.p] >= (only ? 0.3 : ATTACK_SUPPLY) || isAlly(s.owner[x.p])).sort((a, b) => b.score - a.score || a.p - b.p);
   const deficit = new Map<number, number>();
   // un corpo di spedizione conta sul divario di fuoco, che il combattimento applica alle perdite (a Omdurman 25.800 uomini
   // contro 52.000); fra eserciti pari non cambia nulla

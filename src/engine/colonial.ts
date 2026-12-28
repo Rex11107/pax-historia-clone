@@ -1,4 +1,5 @@
 import { fit, openCampaign } from './campaign';
+import { supplyMap } from './supply';
 import { post } from './ledger';
 import { geoKm } from './map';
 // Interessi coloniali: le potenze (e il giocatore) seguono idee storiche invece di prendere la terra di nessuno
@@ -644,9 +645,23 @@ function warOk(w: World, tag: Tag, t: Tag, seed: InterestSeed): boolean {
   const theirs: number[] = [];
   for (let p = 0; p < w.map.size; p++) if (s.owner[p] === t) theirs.push(p);
   const h = w.map.hops(theirs, () => true, 3);
-  if (s.units.some((u) => u.nation === tag && h[u.location] >= 0 && fit(u, true))) return true;
+  if (s.units.some((u) => u.nation === tag && h[u.location] >= 0 && fit(u, true))) {
+    // e una frontiera che riusciamo a rifornire: prima 18.000 francesi morivano di fame verso l'Uadai senza vedere il nemico
+    const sup = supplyMap(w, tag);
+    if (theirs.some((p) => sup[p] > 0.2 || w.map.provinces[p].coast || w.map.adj[p].some((e) => !e.strait && sup[e.to] > 0.2))) return true;
+  }
   // per un'ancora basta una base accanto al nemico, nostra o di un soggetto, e una grande marina: il corpo arriva per mare
   return !!seed.anchor && navalOf(w, tag) >= 30 && theirs.some((p) => w.map.adj[p].some((e) => !e.strait && (s.controller[e.to] === tag || subjectOf(w, s.controller[e.to])?.overlord === tag)));
+}
+
+const claimable = new WeakMap<object, Map<Tag, Set<number>>>();
+/** Una potenza coloniale dell'IA annette solo terre di nessuno dei suoi interessi: un corpo di passaggio verso il Dahomey
+ *  annetteva il Togo. Il giocatore e gli stati locali non hanno questo limite. */
+export function mayAnnex(w: World, tag: Tag, p: number): boolean {
+  if (tag === w.state.player || !hasProgram(tag)) return true;
+  let m = claimable.get(w.map); if (!m) claimable.set(w.map, (m = new Map()));
+  let set = m.get(tag); if (!set) m.set(tag, (set = new Set(interestsOf(tag).flatMap((x) => interestProvinces(w, x)))));
+  return set.has(p);
 }
 
 /** Una spedizione verso la terra di nessuno più preziosa e vicina fra quelle indicate. */

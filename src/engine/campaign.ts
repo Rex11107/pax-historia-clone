@@ -7,6 +7,7 @@ import { BY_ID, interestProvinces, interestsOf } from './colonial';
 import { geoKm } from './map';
 import { planPath } from './orders';
 import { demandCost, warScore, type Demand } from './peace';
+import { ATTACK_SUPPLY, supplyMap } from './supply';
 import type { Tag, Unit, War } from './types';
 import { clamp, dateOf, NOBODY, type World } from './world';
 
@@ -79,7 +80,9 @@ export function campaignOrders(w: World) {
     /** via più breve verso una delle basi */
     const way = (u: Unit) => {
       let best: { p: number; landing: boolean; days: number } | null = null;
-      for (const b of (base ??= bases(w, war))) {
+      // la base deve essere rifornita: se nessuna lo è ancora, si aspetta che la linea si allunghi
+      if (!base) { const sup = supplyMap(w, c.by); base = bases(w, war).filter((b) => b.landing || sup[b.p] >= ATTACK_SUPPLY); }
+      for (const b of base) {
         if (b.p === u.location) return { ...b, days: 0 };
         const plan = planPath(w, u, b.p, b.landing);
         if (plan && plan.days <= 90 && (!best || plan.days < best.days)) best = { ...b, days: plan.days };
@@ -125,10 +128,10 @@ export function campaignUnits(w: World, tag: Tag): Set<string> | null {
 export type CampaignEnd = { result: 'vittoria' | 'trattato' | 'ritiro'; demands: Demand[] };
 
 /**
- * La campagna è finita? Vittoria: capitale presa con un settimo dell'obiettivo (caduta Omdurman lo Stato mahdista finì,
+ * La campagna è finita? Vittoria: capitale presa, o nemico sfinito, con un settimo dell'obiettivo (caduta Omdurman lo Stato mahdista finì,
  * anche se il Kordofan e il Darfur non erano occupati), o sei decimi dell'obiettivo occupati:
  * concede tutto l'obiettivo, col protettorato se l'interesse lo prevede. Se scade il tempo, le perdite passano il
- * limite o il nemico è sfinito, si firma per ciò che si è occupato; chi non ha preso nulla si ritira.
+ * limite o è sfinito chi attacca, si firma per ciò che si è occupato; chi non ha preso nulla si ritira.
  */
 export function campaignEnd(w: World, war: War): CampaignEnd | null {
   const s = w.state, c = war.campaign!, seed = BY_ID.get(c.interest), foe = war.defenders[0];
@@ -136,8 +139,8 @@ export function campaignEnd(w: World, war: War): CampaignEnd | null {
   const goal = interestProvinces(w, seed).filter((p) => s.owner[p] === foe);
   const ours = (p: number) => war.attackers.includes(s.controller[p]);
   const held = goal.filter(ours), cap = s.nations[foe].capital;
-  const won = goal.length > 0 && ((ours(cap) && held.length >= goal.length / 7) || held.length >= 0.6 * goal.length);
-  const over = s.day >= c.until || (war.casualties[c.by] ?? 0) > LOSS_LIMIT * c.men || (s.day - war.startDay > 60 && ((s.nations[foe].warExhaustion >= 70 && held.length > 0) || s.nations[c.by].warExhaustion >= 80));
+  const won = goal.length > 0 && (((ours(cap) || s.nations[foe].warExhaustion >= 70) && held.length >= goal.length / 7) || held.length >= 0.6 * goal.length);
+  const over = s.day >= c.until || (war.casualties[c.by] ?? 0) > LOSS_LIMIT * c.men || (s.day - war.startDay > 60 && s.nations[c.by].warExhaustion >= 80);
   if (!won && !over) return null;
   const cede = (ps: number[]): Demand[] => { const provinces = ps.filter((p) => p !== cap); return provinces.length ? [{ type: 'cede', from: foe, to: c.by, provinces }] : []; };
   // un regno che non accetta ancora un protettore firma un trattato limitato: si torna a combatterlo più tardi (Samori)
