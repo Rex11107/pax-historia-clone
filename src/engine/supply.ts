@@ -12,7 +12,11 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   const alliedCache = new Map<Tag, boolean>();
   const isAllied = (t: Tag) => { let v = alliedCache.get(t); if (v === undefined) { v = allied(s, tag, t); alliedCache.set(t, v); } return v; };
   const contested = (p: number) => { for (const t of pres[p]) if (enemies.has(t)) return true; return false; };
-  const friendly = (p: number) => w.map.passable(p) && isAllied(s.controller[p]) && !contested(p);
+  // le terre dei soggetti che combattono al nostro fianco sono retrovia (corte 00, passo 4): Kitchener risaliva il Nilo
+  // dall'Egitto, e prima da Alessandria e da Suakin al corpo britannico non arrivava nulla
+  const helpers = new Set<Tag>();
+  for (const x of s.subjects ?? []) if (x.overlord === tag && x.level !== 'tributario' && s.wars.some((y) => (y.attackers.includes(tag) && y.attackers.includes(x.subject)) || (y.defenders.includes(tag) && y.defenders.includes(x.subject)))) helpers.add(x.subject);
+  const friendly = (p: number) => w.map.passable(p) && (isAllied(s.controller[p]) || helpers.has(s.controller[p])) && !contested(p);
   const seeds: number[] = [];
   const cap = s.nations[tag].capital;
   if (s.controller[cap] === tag) seeds.push(cap);
@@ -22,7 +26,7 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   const need = naval >= 30 ? 0 : naval >= 15 ? 1 : 2;
   // anche i porti occupati, con una marina almeno media: il Cile del 1880-83 riforniva per mare da Pisagua, Iquique e
   // Arica l'esercito che occupava Tarapacá e Lima; prima i porti presi al nemico non rifornivano nessuno
-  for (let p = 0; p < n; p++) if (w.map.provinces[p].coast && s.controller[p] === tag && (s.owner[p] === tag || naval >= 15) && level(w, p, 'porto') >= need) seeds.push(p);
+  for (let p = 0; p < n; p++) if (w.map.provinces[p].coast && ((s.controller[p] === tag && (s.owner[p] === tag || naval >= 15)) || (naval >= 30 && helpers.has(s.controller[p]))) && level(w, p, 'porto') >= need) seeds.push(p);
   if (!seeds.length) for (let p = 0; p < n; p++) if (s.controller[p] === tag && s.owner[p] === tag) { seeds.push(p); break; }
   const core = w.map.hops(seeds, friendly, 200);
   const lv = new Float32Array(n);

@@ -2,11 +2,12 @@ import { geoKm } from './map';
 import { concludePeace, engineTerms, playerPeace, warScore } from './peace';
 import { aiDemobilize, aiFinances, aiMobilize, budget, loanRoom, recruit, reserveOf, takeLoan } from './economy';
 import { moveCost, planPath } from './orders';
-import { attackPower, defensePower } from './combat';
+import { attackPower, defensePower, firepower } from './combat';
 import { supplyMap } from './supply';
 import { controlled, provinceCapacity } from './construction';
+import { campaignEnd, campaignLost, campaignOrders, campaignUnits } from './campaign';
 import type { GameEvent, Tag, Unit, War } from './types';
-import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, The, warsOf, type World, navalOf } from './world';
+import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, sameSide, The, warsOf, type World, navalOf } from './world';
 import { RESOURCES } from './resources';
 import { hasProgram } from './colonial';
 import { colonialWeight } from './ethnic';
@@ -19,22 +20,27 @@ import { placeName } from '../scenario/nomiProvince';
 
 export function aiPlan(w: World) {
   const s = w.state;
+  campaignOrders(w);
   const nations = new Set(s.units.map((u) => u.nation));
   for (const tag of nations) {
     if (tag === s.player) continue;
     const enemies = enemiesOf(s, tag);
     if (!enemies.size) continue;
-    planNation(w, tag, enemies);
+    const only = campaignUnits(w, tag);
+    if (only && !only.size) continue; // il corpo di spedizione non è ancora formato
+    planNation(w, tag, enemies, only);
   }
 }
 
-function planNation(w: World, tag: Tag, enemies: Set<Tag>) {
+/** `only`: in una campagna coloniale si muove solo il corpo di spedizione, non l'esercito intero (corte 00, principio 5). */
+function planNation(w: World, tag: Tag, enemies: Set<Tag>, only: Set<string> | null) {
   const s = w.state;
   const map = w.map;
   const isEnemy = (t: Tag) => enemies.has(t);
   const ally = new Map<Tag, boolean>();
   const isAlly = (t: Tag) => { let a = ally.get(t); if (a === undefined) { a = allied(s, tag, t); ally.set(t, a); } return a; };
-  const friendlyCtrl = (p: number) => isAlly(s.controller[p]);
+  // in campagna si parte anche dalle terre di chi combatte con noi: Suakin è dell'Egitto, vassallo e non alleato
+  const friendlyCtrl = (p: number) => isAlly(s.controller[p]) || (!!only && sameSide(s, tag, s.controller[p]));
   // forza nemica e amica per provincia, calcolate una volta per piano (corte 02, capo 9): prima ogni bersaglio e ogni
   // punto del fronte scorreva tutte le unità del mondo. Somme nello stesso ordine delle unità: risultati identici
   const foeAt = new Float64Array(map.size), ownAt = new Float64Array(map.size);
@@ -75,7 +81,7 @@ function planNation(w: World, tag: Tag, enemies: Set<Tag>) {
   }
   const frontSet = new Set(front);
   // in ordine di sigla: il piano non dipende dall'ordine delle unità in memoria (salvataggi, ricaricamenti)
-  const idle = s.units.filter((u) => u.nation === tag && !u.inBattle && !u.recovering && !u.orders.length).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const idle = s.units.filter((u) => u.nation === tag && (!only || only.has(u.id)) && !u.inBattle && !u.recovering && !u.orders.length).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (!idle.length) return;
   const stuck: Unit[] = []; // unità pronte che per terra non arrivano né a un obiettivo né al fronte
   const used = new Set<Unit>();
@@ -85,7 +91,7 @@ function planNation(w: World, tag: Tag, enemies: Set<Tag>) {
   //    corpo. Al più un quarto dell'esercito; solo per chi ha almeno quattro unità
   const mine = s.units.filter((u) => u.nation === tag);
   const army = mine.reduce((a, u) => a + u.strength, 0);
-  if (mine.length >= 4) {
+  if (mine.length >= 4 && !only) {
     let kept = 0;
     const keep = (u: Unit, move?: number) => {
       if (kept + u.strength > army * 0.25) return;
@@ -140,8 +146,11 @@ function planNation(w: World, tag: Tag, enemies: Set<Tag>) {
   for (const x of targets) x.score *= 0.3 + 0.7 * (sup ? sup[x.p] : 1);
   const order = [...targets].sort((a, b) => b.score - a.score || a.p - b.p);
   const deficit = new Map<number, number>();
+  // un corpo di spedizione conta sul divario di fuoco, che il combattimento applica alle perdite (a Omdurman 25.800 uomini
+  // contro 52.000); fra eserciti pari non cambia nulla
+  const gap = only ? Math.max(0.4, Math.min(1, Math.max(...[...enemies].map((t) => firepower(w, t))) / firepower(w, tag))) : 1;
   for (const x of order) {
-    const need = 1.5 * (defPow.get(x.p) ?? 0);
+    const need = 1.5 * gap * (defPow.get(x.p) ?? 0);
     const local = idle.filter((u) => !used.has(u) && map.adj[x.p].some((e) => e.to === u.location && !e.strait) && friendlyCtrl(u.location))
       .map((u) => ({ u, pw: attackPower(w, u, x.p) })).sort((a, b) => b.pw - a.pw || (a.u.id < b.u.id ? -1 : 1));
     const total = local.reduce((a, l) => a + l.pw, 0);
@@ -445,7 +454,11 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     const defending = s.wars.some((x) => x.defenders.includes(tag));
     const income = Math.max(0, n.lastBudget?.income ?? budget(w, tag).income);
     const credit = defending && loanRoom(w, tag) > WAR_CREDIT_YEARS * 52 * income;
-    if (mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 13 || credit) && n.manpower > 20000) {
+    // un regno attaccato da una campagna coloniale mette in campo un quinto in più dell'esercito di pace: i mahdisti erano
+    // 52.000 a Omdurman, e senza un tetto ne arruolavano 130.000 in due mesi
+    const levy = s.wars.some((x) => x.campaign && x.defenders[0] === tag) ? 1.2 * w.profiles[tag].armyPeace : Infinity;
+    // contano i corpi a ranghi pieni: nascono a un quarto della forza e si riempiono dopo
+    if (s.units.reduce((x, u) => x + (u.nation === tag ? u.maxStrength : 0), 0) < levy && mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 13 || credit) && n.manpower > 20000) {
       if (n.treasury <= 13 && credit) takeLoan(w, tag, Math.min(loanRoom(w, tag), Math.max(13, Math.round(income * 4))));
       // si arruola dove la leva rende davvero: la popolazione pesata col peso coloniale, come nelle leve del bilancio
       const wpop = (p: { id: number; pop: number }) => p.pop * colonialWeight(w, tag, p.id);
@@ -460,6 +473,14 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     const a = war.attackers[0], d = war.defenders[0];
     if (!a || !d || !s.wars.includes(war)) continue;
     if ([...war.attackers, ...war.defenders].includes(s.player)) { playerWar(w, war, sink); continue; }
+    // una campagna coloniale si chiude sul suo obiettivo, non sul punteggio dell'intera guerra
+    const end = war.campaign && !campaignLost(w, war) ? campaignEnd(w, war) : undefined;
+    if (end === null) continue;
+    if (end) {
+      if (end.result === 'ritiro') emit(w, { type: 'colonial', nations: [a, d], text: `${The(w, a)} richiama la spedizione contro ${nationName(w, d)}: la campagna finisce senza conquiste.` }, sink);
+      concludePeace(w, war, end.demands, sink);
+      continue;
+    }
     if (!peaceDue(w, war)) continue;
     if (mode === 'all') {
       s.pendingPeace ??= [];

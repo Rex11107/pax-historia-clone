@@ -1,3 +1,4 @@
+import { fit, openCampaign } from './campaign';
 import { post } from './ledger';
 import { geoKm } from './map';
 // Interessi coloniali: le potenze (e il giocatore) seguono idee storiche invece di prendere la terra di nessuno
@@ -276,9 +277,12 @@ function fearOf(w: World, target: Tag, besides: Tag): number {
 /** Una guerra contro uno Stato europeo o una grande potenza: è l'unica guerra che ferma la politica coloniale.
  *  Una campagna coloniale altrove non è una causa di ritardo (corte 00, principio 2). */
 export function europeanWar(w: World, tag: Tag): boolean {
-  const s = w.state, eu = w.map.data.euCount ?? Infinity;
-  return warsOf(s, tag).some((x) => (x.attackers.includes(tag) ? x.defenders : x.attackers).some((f) => w.profiles[f]?.major || (s.nations[f]?.capital ?? Infinity) < eu));
+  return warsOf(w.state, tag).some((x) => (x.attackers.includes(tag) ? x.defenders : x.attackers).some((f) => isEuropean(w, f)));
 }
+/** Le nazioni della mappa europea che stanno in Africa: una campagna contro di loro è coloniale. */
+const AFRICAN = new Set<Tag>(['TUN', 'MOR', 'EGY']);
+/** Stato europeo o grande potenza: contro di loro niente campagne coloniali (corte 00, principio 7). */
+export const isEuropean = (w: World, t: Tag) => !!w.profiles[t]?.major || ((w.state.nations[t]?.capital ?? Infinity) < (w.map.data.euCount ?? Infinity) && !AFRICAN.has(t));
 
 /** Urgenza di un interesse nella sua finestra (corte 00, principio 4): cresce di settimana in settimana dall'inizio
  *  della finestra fino a un tetto, poi a finestra chiusa decade in due anni. Deterministica: niente dadi. */
@@ -447,7 +451,8 @@ export function checkCompletions(w: World, sink: GameEvent[]) {
   for (const seed of INTERESTS_1881) {
     if (c.done[seed.id] !== undefined || c.closed[seed.id] !== undefined || !s.nations[seed.nation]?.alive) continue;
     // un regolamento assegna ciò che non ha padrone: il resto (i regni locali) si prende dopo, e la soglia è più bassa
-    if (progress(w, seed) < (seed.settle ? 0.6 : 0.8)) continue;
+    if (progress(w, seed) < (seed.enough ?? (seed.settle ? 0.6 : 0.8))) continue;
+    if (seed.until?.some((t) => s.nations[t]?.alive && subjectOf(w, t)?.overlord !== seed.nation && interestProvinces(w, seed).some((p) => s.owner[p] === t))) continue;
     c.done[seed.id] = s.day;
     c.admin[seed.id] ??= { culto: 'tolleranza', economia: seed.nation === s.player ? 'commercio' : 'concessioni', rappresentanza: 'notabili', integration: 0, resistance: 25 };
     emit(w, { type: 'colonial', nations: [seed.nation], text: `${The(w, seed.nation)} raggiunge un obiettivo coloniale: ${seed.name}.` }, sink);
@@ -602,7 +607,9 @@ export function aiColonial(w: World, sink: GameEvent[]) {
     const acts = actionsFor(w, best);
     // prima la diplomazia (protettorato, acquisto, assenso) se ha buone possibilità, poi le spedizioni, la guerra per ultima
     // guerra: solo contro uno Stato debole, senza protettori, che le nostre truppe possono raggiungere
-    const war = acts.find((a) => a.path === 'guerra' && warOk(w, tag, a.against));
+    // prima contro chi tiene la parte maggiore dell'obiettivo (i mahdisti, non l'Uadai, per il Sudan)
+    const size = (t: Tag) => interestProvinces(w, best).filter((p) => s.owner[p] === t).length;
+    const war = acts.filter((a): a is Extract<ColonialAction, { path: 'guerra' }> => a.path === 'guerra').sort((a, b) => size(b.against) - size(a.against) || (a.against < b.against ? -1 : 1)).find((a) => warOk(w, tag, a.against, best));
     // un trattato vicino alla soglia si tenta se non c'è una spedizione possibile: il rifiuto è una causa di partita,
     // registrata (corte 00, capo 3); con la spedizione pronta si sceglie l'azione (Tunisi 1881: prima le truppe, poi il Bardo)
     const diplo = acts.filter((a) => a.path === 'protettorato' || a.path === 'acquisto' || a.path === 'assenso').map((a) => ({ a, ev: evaluate(w, a) })).filter((x) => (x.ev.ok || (!war && !x.ev.refusal && x.ev.need - x.ev.score <= 10)) && s.nations[tag].treasury > x.ev.cost + 20);
@@ -617,6 +624,7 @@ export function aiColonial(w: World, sink: GameEvent[]) {
     if (war && war.path === 'guerra' && !campaign && y >= (best.window?.[0] ?? 0) && rand(s.seed, 'guerra-coloniale', tag, s.turn) < (best.anchor ? Math.min(0.9, 0.2 * urgency(w, best)) : 0.2)) {
       c.cooldown[`${tag}|${war.against}|guerra`] = s.day + 5 * 365;
       declareWar(w, tag, war.against, `impresa coloniale: ${best.name}`, sink);
+      openCampaign(w, tag, best, war.against);
       continue;
     }
     // una via c'è (la spedizione in cammino; per un'ancora, la guerra possibile): niente raffreddamento
@@ -626,16 +634,19 @@ export function aiColonial(w: World, sink: GameEvent[]) {
   }
 }
 
-function warOk(w: World, tag: Tag, t: Tag): boolean {
+function warOk(w: World, tag: Tag, t: Tag, seed: InterestSeed): boolean {
   const s = w.state, c = colonial(w);
-  if (w.profiles[t]?.major || (subjectOf(w, t) && subjectOf(w, t)!.level !== 'tributario') || (c.cooldown[`${tag}|${t}|guerra`] ?? -1) > s.day) return false;
+  if (s.nations[tag].warExhaustion >= 50) return false; // un paese stanco non apre un'altra campagna
+  if (isEuropean(w, t) || (subjectOf(w, t) && subjectOf(w, t)!.level !== 'tributario') || (c.cooldown[`${tag}|${t}|guerra`] ?? -1) > s.day) return false;
   if ((w.profiles[t]?.friends ?? []).some((f) => f !== tag && w.profiles[f]?.major && s.nations[f]?.alive)) return false;
   if (army(w, t) > army(w, tag) * 0.25) return false;
   // truppe nostre a tre passi dalle sue terre
   const theirs: number[] = [];
   for (let p = 0; p < w.map.size; p++) if (s.owner[p] === t) theirs.push(p);
   const h = w.map.hops(theirs, () => true, 3);
-  return s.units.some((u) => u.nation === tag && h[u.location] >= 0);
+  if (s.units.some((u) => u.nation === tag && h[u.location] >= 0 && fit(u, true))) return true;
+  // per un'ancora basta una base accanto al nemico, nostra o di un soggetto, e una grande marina: il corpo arriva per mare
+  return !!seed.anchor && navalOf(w, tag) >= 30 && theirs.some((p) => w.map.adj[p].some((e) => !e.strait && (s.controller[e.to] === tag || subjectOf(w, s.controller[e.to])?.overlord === tag)));
 }
 
 /** Una spedizione verso la terra di nessuno più preziosa e vicina fra quelle indicate. */
