@@ -37,16 +37,22 @@ export interface BuildingInfo {
   industrial?: boolean;
 }
 
+/**
+ * Costi (milioni di franchi oro) e tempi (settimane) di un livello. Riferimenti: il piano Freycinet del 1879 stanziava circa
+ * 3 miliardi per 8.800 km di ferrovie (340.000 franchi al km) e un livello vale un centinaio di km, qui scontato per non
+ * fermare i paesi piccoli; i forti della Mosa di Brialmont (1888-1892) richiesero quattro anni. Le opere che rendono
+ * denaro rincarano meno, per restare a un rendimento di qualche punto l'anno.
+ */
 export const BUILDINGS: Record<BuildingId, BuildingInfo> = {
-  ferrovia: { label: 'ferrovia', icon: '🚂', max: 3, cost: (l) => 5 * l, weeks: (l) => 6 + 4 * l, desc: 'truppe più veloci fra province con ferrovia; più capienza logistica' },
-  porto: { label: 'porto', icon: '⚓', max: 3, cost: (l) => 7 * l, weeks: (l) => 8 + 4 * l, desc: 'rifornimento via mare (con una marina adeguata), commercio: entrate e capienza logistica' },
-  fortezza: { label: 'fortezza', icon: '🏰', max: 3, cost: (l) => 9 * l, weeks: (l) => 10 + 4 * l, desc: 'difesa +30% a livello per chi la tiene (metà contro l\'artiglieria)' },
-  agricoltura: { label: 'bonifiche e campi', icon: '🌾', max: 3, cost: (l) => 4 * l, weeks: (l) => 6 + 2 * l, desc: 'entrate dalla terra, più leva e un lotto di raccolto in più' },
-  tessile: { label: 'industria tessile', icon: '🧵', max: 3, cost: (l) => 7 * l, weeks: (l) => 8 + 3 * l, desc: 'entrate e industria; serve cotone, seta o bestiame (lana)', industrial: true },
-  chimica: { label: 'industria chimica', icon: '⚗️', max: 3, cost: (l) => 9 * l, weeks: (l) => 10 + 3 * l, desc: 'entrate e industria; serve zolfo, sale o carbone', industrial: true },
-  siderurgia: { label: 'siderurgia', icon: '🏭', max: 3, cost: (l) => 12 * l, weeks: (l) => 12 + 3 * l, desc: 'entrate e molta industria; servono carbone e ferro', industrial: true },
-  bellica: { label: 'industria bellica', icon: '💣', max: 3, cost: (l) => 10 * l, weeks: (l) => 10 + 3 * l, desc: 'capacità logistica dell\'esercito, arruolamento e artiglieria meno cari; serve ferro', industrial: true },
-  miniera: { label: 'miniera', icon: '⛏️', max: 3, cost: (l) => 6 * l, weeks: (l) => 8 + 3 * l, desc: 'un lotto in più a livello delle risorse minerarie della provincia' },
+  ferrovia: { label: 'ferrovia', icon: '🚂', max: 3, cost: (l) => 15 * l, weeks: (l) => 26 + 13 * l, desc: 'truppe più veloci fra province con ferrovia; più capienza logistica' },
+  porto: { label: 'porto', icon: '⚓', max: 3, cost: (l) => 15 * l, weeks: (l) => 39 + 26 * l, desc: 'rifornimento via mare (con una marina adeguata), commercio: entrate e capienza logistica' },
+  fortezza: { label: 'fortezza', icon: '🏰', max: 3, cost: (l) => 20 * l, weeks: (l) => 52 + 26 * l, desc: 'difesa +30% a livello per chi la tiene (metà contro l\'artiglieria)' },
+  agricoltura: { label: 'bonifiche e campi', icon: '🌾', max: 3, cost: (l) => 6 * l, weeks: (l) => 20 + 6 * l, desc: 'entrate dalla terra, più leva e un lotto di raccolto in più' },
+  tessile: { label: 'industria tessile', icon: '🧵', max: 3, cost: (l) => 9 * l, weeks: (l) => 40 + 12 * l, desc: 'entrate e industria; serve cotone, seta o bestiame (lana)', industrial: true },
+  chimica: { label: 'industria chimica', icon: '⚗️', max: 3, cost: (l) => 11 * l, weeks: (l) => 40 + 12 * l, desc: 'entrate e industria; serve zolfo, sale o carbone', industrial: true },
+  siderurgia: { label: 'siderurgia', icon: '🏭', max: 3, cost: (l) => 14 * l, weeks: (l) => 52 + 13 * l, desc: 'entrate e molta industria; servono carbone e ferro', industrial: true },
+  bellica: { label: 'industria bellica', icon: '💣', max: 3, cost: (l) => 18 * l, weeks: (l) => 40 + 12 * l, desc: 'capacità logistica dell\'esercito, arruolamento e artiglieria meno cari; serve ferro', industrial: true },
+  miniera: { label: 'miniera', icon: '⛏️', max: 3, cost: (l) => 10 * l, weeks: (l) => 40 + 12 * l, desc: 'un lotto in più a livello delle risorse minerarie della provincia' },
 };
 
 // oro e diamanti si scavano: senza di loro Kimberley, il Witwatersrand, Ballarat e la Lena avevano miniere inerti (corte 04, capo 8)
@@ -292,10 +298,20 @@ export function provinceCapacity(w: World, p: number): number {
 
 export function projects(w: World): Project[] { return (w.state.projects ??= []); }
 
-/** Cantieri aperti in contemporanea: 1 + uno ogni 10 M di entrate settimanali, massimo 6. */
+/**
+ * Prezzo di un livello per chi costruisce. Dove lo Stato incassa poco (sotto i 10 milioni a settimana) si costruisce in
+ * economia: binario unico, terreni ceduti, braccia a buon mercato (in Svezia un chilometro di ferrovia costava circa un
+ * quarto della media europea). Senza, principati e regni minori non arrivano mai al prezzo di un'opera.
+ */
+export function priceOf(w: World, tag: Tag, b: BuildingId, lvl: number): number {
+  const inc = w.state.nations[tag]?.lastBudget?.income ?? 10;
+  return Math.max(1, Math.round(BUILDINGS[b].cost(lvl) * Math.max(0.3, Math.min(1, inc / 10))));
+}
+
+/** Cantieri aperti in contemporanea: 2 + uno ogni 6 M di entrate settimanali, massimo 16. I lavori durano anni: se ne portano avanti molti. */
 export function slots(w: World, tag: Tag): number {
   const inc = w.state.nations[tag]?.lastBudget?.income ?? 10;
-  return Math.max(1, Math.min(6, 1 + Math.floor(inc / 10)));
+  return Math.max(2, Math.min(16, 2 + Math.floor(inc / 6)));
 }
 
 /** Chi può costruire in una provincia: chi la possiede e controlla, o il suo signore (investimento in un vassallo). */
@@ -322,7 +338,7 @@ export function buildRefusal(w: World, tag: Tag, p: number, b: BuildingId): stri
   if (b === 'agricoltura' && (pv.terrain === 'mountain' || pv.terrain === 'desert')) return 'terreno inadatto';
   if (b === 'miniera' && ![...w.map.resources[p], ...siteLots(w, p)].some((r) => MINERAL.has(r))) return 'non ci sono risorse minerarie';
   if (projects(w).filter((x) => x.nation === tag).length >= slots(w, tag)) return `tutti i cantieri sono occupati (${slots(w, tag)})`;
-  const cost = info.cost(cur + 1);
+  const cost = priceOf(w, tag, b, cur + 1);
   if (w.state.nations[tag].treasury < cost) return `servono ${cost} M`;
   return null;
 }
@@ -333,7 +349,7 @@ export function startProject(w: World, tag: Tag, p: number, b: BuildingId, sink?
   const s = w.state;
   const lvl = level(w, p, b) + 1;
   const info = BUILDINGS[b];
-  const cost = info.cost(lvl);
+  const cost = priceOf(w, tag, b, lvl);
   post(w, tag, 'cantieri', -cost);
   const days = info.weeks(lvl) * 7;
   projects(w).push({ id: newId(s, 'c'), nation: tag, province: p, type: b, level: lvl, daysLeft: days, total: days, cost });
@@ -388,7 +404,7 @@ export function weeklyConstruction(w: World, sink: GameEvent[], days = 7) {
   aiConstruction(w, sink);
 }
 
-/** Nazioni non giocanti: un cantiere alla volta, scelto fra fortezze di confine, logistica, industria e ferrovie. */
+/** Nazioni non giocanti: al più un cantiere nuovo a settimana, scelto fra fortezze di confine, logistica, industria e ferrovie. */
 function aiConstruction(w: World, sink: GameEvent[]) {
   const s = w.state;
   for (const tag of Object.keys(s.nations)) {
@@ -398,12 +414,13 @@ function aiConstruction(w: World, sink: GameEvent[]) {
     const rich = n.treasury > reserveOf(w, tag);
     // la scorta minima segue le entrate: cinquanta milioni sono una settimana a Londra e un anno ad Atene
     const floor = Math.min(40, 6 * (n.lastBudget?.income ?? 10));
-    if (n.treasury < floor + 5 || projects(w).filter((x) => x.nation === tag).length >= Math.min(rich ? 4 : 2, slots(w, tag))) continue;
+    if (n.treasury < floor + 5 || projects(w).filter((x) => x.nation === tag).length >= (rich ? slots(w, tag) : Math.ceil(slots(w, tag) / 2))) continue;
     if (rand(s.seed, 'cantiere', tag, s.day) > (rich ? 0.8 : 0.35)) continue;
     // ordinate per popolazione pesata: le metropoli indiane non passano davanti a Londra e Manchester (corte 04, capo 2)
     const wpop = (p: { id: number; pop: number }) => p.pop * colonialWeight(w, tag, p.id);
     const own = w.map.provinces.filter((p) => s.owner[p.id] === tag && s.controller[p.id] === tag && !p.impassable).sort((a, c) => wpop(c) - wpop(a) || a.id - c.id);
     if (!own.length) continue;
+    // I pesi seguono i costi: la ferrovia costa il triplo di prima e senza un peso adeguato nessuno la poserebbe più.
     // valore per milione speso (corte 04, capo 4): ogni opera in ognuna delle province più popolose, porti compresi, non
     // più sette province e mai un porto. Il valore è la popolazione pesata per ciò che l'opera rende in quel posto.
     const rivals = new Set(w.profiles[tag].rivals);
@@ -411,14 +428,14 @@ function aiConstruction(w: World, sink: GameEvent[]) {
     const cand: { p: number; k: BuildingId; v: number }[] = [];
     for (const pv of own.slice(0, 40)) {
       const p = pv.id, pop = wpop(pv) / 1e6, l = buildings(w)[p];
-      const add = (k: BuildingId, v: number) => { if ((l[k] ?? 0) < BUILDINGS[k].max) cand.push({ p, k, v: v / BUILDINGS[k].cost((l[k] ?? 0) + 1) }); };
-      add('ferrovia', (0.5 + pop) * (l.ferrovia ? 0.6 : 1.2));
-      if (pv.coast) add('porto', (0.4 + pop) * (l.porto ? 0.7 : 1.3));
+      const add = (k: BuildingId, v: number) => { if ((l[k] ?? 0) < BUILDINGS[k].max) cand.push({ p, k, v: v / priceOf(w, tag, k, (l[k] ?? 0) + 1) }); };
+      add('ferrovia', (0.5 + pop) * (l.ferrovia ? 5 : 8));
+      if (pv.coast) add('porto', (0.4 + pop) * (l.porto ? 1.5 : 2.8));
       if (pv.terrain !== 'mountain' && pv.terrain !== 'desert') add('agricoltura', (0.3 + pop) * 0.7);
-      for (const k of ['tessile', 'chimica', 'siderurgia'] as BuildingId[]) if (inputEfficiency(w, tag, k) === 1) add(k, (0.3 + pop) * (k === 'siderurgia' ? 1.1 : 0.9));
-      if (lowLog) add('bellica', (0.5 + pop) * 1.2);
-      if (w.map.resources[p].some((r) => MINERAL.has(r))) add('miniera', (0.5 + pop) * 0.9);
-      if (w.map.adj[p].some((e) => rivals.has(s.owner[e.to]))) add('fortezza', (0.8 + pop) * 1.1);
+      for (const k of ['tessile', 'chimica', 'siderurgia'] as BuildingId[]) if (inputEfficiency(w, tag, k) === 1) add(k, (0.3 + pop) * (k === 'siderurgia' ? 1.4 : 1.15));
+      if (lowLog) add('bellica', (0.5 + pop) * 2.2);
+      if (w.map.resources[p].some((r) => MINERAL.has(r))) add('miniera', (0.5 + pop) * 1.4);
+      if (w.map.adj[p].some((e) => rivals.has(s.owner[e.to]))) add('fortezza', (0.8 + pop) * 2.4);
     }
     const tries: [number, BuildingId][] = cand
       .map((c) => ({ c, v: c.v * (0.7 + 0.6 * rand(s.seed, 'val', tag, c.p * 16 + Object.keys(BUILDINGS).indexOf(c.k), s.day)) }))
@@ -426,7 +443,7 @@ function aiConstruction(w: World, sink: GameEvent[]) {
       .slice(0, 6)
       .map((x) => [x.c.p, x.c.k] as [number, BuildingId]);
     for (const [p, k] of tries) {
-      const cost = BUILDINGS[k].cost(level(w, p, k) + 1);
+      const cost = priceOf(w, tag, k, level(w, p, k) + 1);
       if (n.treasury - cost < floor) continue;
       if (!startProject(w, tag, p, k, sink)) break;
     }

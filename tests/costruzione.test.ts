@@ -36,6 +36,22 @@ describe('costruzione', () => {
     expect(C.provinceCapacity(w, milano)).toBeGreaterThan(30);
   });
 
+  it('i lavori durano mesi o anni e i cantieri crescono con le entrate', async () => {
+    const C = await import('../src/engine/construction');
+    for (const info of Object.values(C.BUILDINGS)) expect(info.weeks(1)).toBeGreaterThanOrEqual(26);
+    const w = newGame(MAP);
+    w.state.nations.ITA.lastBudget = { income: 0 } as never;
+    expect(C.slots(w, 'ITA')).toBe(2);
+    w.state.nations.ITA.lastBudget = { income: 30 } as never;
+    expect(C.slots(w, 'ITA')).toBe(7);
+    w.state.nations.ITA.lastBudget = { income: 500 } as never;
+    expect(C.slots(w, 'ITA')).toBe(16);
+    // chi incassa poco costruisce in economia, ma non quasi gratis
+    expect(C.priceOf(w, 'ITA', 'ferrovia', 1)).toBe(C.BUILDINGS.ferrovia.cost(1));
+    w.state.nations.ITA.lastBudget = { income: 0.1 } as never;
+    expect(C.priceOf(w, 'ITA', 'ferrovia', 1)).toBe(Math.round(C.BUILDINGS.ferrovia.cost(1) * 0.3));
+  });
+
   it('l\'IA costruisce in molte province e apre porti (corte 04, capo 4)', async () => {
     const C = await import('../src/engine/construction');
     const w = newGame(MAP, 'SMR');
@@ -43,7 +59,9 @@ describe('costruzione', () => {
       const b = C.buildings(w);
       let prov = 0, ports = 0, lv = 0;
       for (let p = 0; p < b.length; p++) if (w.state.owner[p] === t) { const ks = Object.values(b[p]); if (ks.length) prov++; ports += b[p].porto ?? 0; lv += ks.reduce((a, x) => a + x, 0); }
-      return { prov, ports, lv };
+      let rail = 0;
+      for (let p = 0; p < b.length; p++) if (w.state.owner[p] === t) rail += b[p].ferrovia ?? 0;
+      return { prov, ports, lv, rail };
     };
     const before = count('RUS');
     for (let i = 0; i < 700; i++) {
@@ -56,6 +74,8 @@ describe('costruzione', () => {
     expect(after.lv).toBeGreaterThan(before.lv + 40);
     expect(after.prov).toBeGreaterThan(before.prov + 8);
     expect(after.ports).toBeGreaterThan(before.ports);
+    // anche coi costi alti l'IA continua a posare ferrovie
+    expect(after.rail).toBeGreaterThan(before.rail);
     // nessun livello oltre il massimo
     for (const row of C.buildings(w)) for (const [k, l] of Object.entries(row)) expect(l).toBeLessThanOrEqual(C.BUILDINGS[k as keyof typeof C.BUILDINGS].max);
   });

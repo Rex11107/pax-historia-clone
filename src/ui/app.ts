@@ -8,7 +8,7 @@ import { popAt } from '../engine/population';
 import { ENTRY_LABEL, type EntryKind } from '../engine/ledger';
 import { RESOURCES, resourceLabel, type ResourceId } from '../engine/resources';
 import { callElection, crisisChance, OPTION_LABEL, politicsOf, PROGRAM_EFFECTS, REGIME_LABEL, resolveCrisis, THRESHOLD } from '../engine/politics';
-import { BUILDINGS, buildRefusal, buildings, cancelProject, canBuildIn, industryOf, inputEfficiency, logistics, projects, provinceCapacity, slots, startProject, totalLevel, touchBuildings, type BuildingId } from '../engine/construction';
+import { BUILDINGS, buildRefusal, priceOf, buildings, cancelProject, canBuildIn, industryOf, inputEfficiency, logistics, projects, provinceCapacity, slots, startProject, totalLevel, touchBuildings, type BuildingId } from '../engine/construction';
 import { annex, annexRefusal, declareIndependence, LEVEL_INFO, libertyTarget, loosen, subjectOf, subjects, tighten } from '../engine/vassals';
 import { appoint, cabinetOf, candidates, describeEffects, headMinister, minister, OFFICE_LABEL, OFFICES, type Office } from '../engine/ministers';
 import { ResearchView } from './research-view';
@@ -443,7 +443,7 @@ export class App {
         const err = buildRefusal(w, me, id, b);
         if (err === 'livello massimo' || err === 'serve la costa' || err === 'non ci sono risorse minerarie' || err === 'terreno inadatto') return null;
         return h('button', { disabled: !!err, title: err ?? info.desc, onclick: () => { const e = startProject(w, me, id, b); this.toast(e ?? `Cantiere aperto: ${info.label}.`); this.afterStateChange(); } },
-          h('b', null, `${info.icon} ${info.label} ${cur + 1}`), h('small', null, err ?? `${info.cost(cur + 1)} M · ${info.weeks(cur + 1)} sett.${info.industrial && inputEfficiency(w, me, b) < 1 ? ` · senza materie prime rende ${Math.round(inputEfficiency(w, me, b) * 100)}%` : ''}`));
+          h('b', null, `${info.icon} ${info.label} ${cur + 1}`), h('small', null, err ?? `${priceOf(w, me, b, cur + 1)} M · ${info.weeks(cur + 1)} sett.${info.industrial && inputEfficiency(w, me, b) < 1 ? ` · senza materie prime rende ${Math.round(inputEfficiency(w, me, b) * 100)}%` : ''}`));
       })) : null,
     );
   }
@@ -460,7 +460,7 @@ export class App {
       h('p', { class: 'sub' }, `Capacità ${L.capacity} mila uomini, in armi ${L.men} mila (rapporto ${L.ratio.toFixed(2).replace('.', ',')}): rifornimenti, portata fuori dai confini e rinforzi ×${L.factor.toFixed(2).replace('.', ',')}. La capacità cresce con l'industria, l'industria bellica, le risorse strategiche (carbone, ferro, petrolio, metalli, anche importati), la popolazione, le ferrovie e i porti; più eserciti la consumano.`),
       h('dl', { class: 'facts' },
         h('dt', null, 'Industria'), h('dd', null, `${ind}/100${ind !== base ? ` (nel 1881 ${base})` : ''}`),
-        h('dt', null, 'Cantieri'), h('dd', null, `${mine.length} di ${slots(w, me)} (uno in più ogni 15 M di entrate settimanali)`),
+        h('dt', null, 'Cantieri'), h('dd', null, `${mine.length} di ${slots(w, me)} (2, più uno ogni 6 M di entrate settimanali, fino a 16)`),
         ...(Object.keys(BUILDINGS) as BuildingId[]).flatMap((b) => { const n = totalLevel(w, me, b); return n ? [h('dt', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('dd', null, `${n} livelli${BUILDINGS[b].industrial ? eff(b) : ''}`)] : []; })),
       h('h3', null, 'Cantieri aperti'),
       mine.length ? h('ul', { class: 'list plain' }, ...mine.map((x) => h('li', null,
@@ -469,7 +469,7 @@ export class App {
         h('div', { class: 'meter' }, h('i', { style: `width:${Math.round((1 - x.daysLeft / x.total) * 100)}%` })),
         h('div', { class: 'sub' }, `${Math.ceil(x.daysLeft / 7)} settimane${s.controller[x.province] !== s.owner[x.province] ? ' · fermo: provincia occupata' : ''}`)))) : h('p', { class: 'muted' }, 'Nessun cantiere. Tocca una provincia sulla mappa e scegli cosa costruire.'),
       h('h3', null, 'Che cosa si costruisce'),
-      h('ul', { class: 'list plain' }, ...(Object.keys(BUILDINGS) as BuildingId[]).map((b) => h('li', null, h('b', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('div', { class: 'sub' }, `${BUILDINGS[b].desc}. Livello 1: ${BUILDINGS[b].cost(1)} M, ${BUILDINGS[b].weeks(1)} settimane; massimo ${BUILDINGS[b].max}.`)))),
+      h('ul', { class: 'list plain' }, ...(Object.keys(BUILDINGS) as BuildingId[]).map((b) => h('li', null, h('b', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('div', { class: 'sub' }, `${BUILDINGS[b].desc}. Livello 1: ${priceOf(w, me, b, 1)} M, ${BUILDINGS[b].weeks(1)} settimane; massimo ${BUILDINGS[b].max}.`)))),
       h('p', { class: 'muted' }, 'Si costruisce nelle proprie province non occupate, e nei vassalli e protettorati (l\'investimento abbassa il loro desiderio di indipendenza). Annullare un cantiere restituisce metà della spesa; in una provincia occupata i lavori si fermano.'),
     );
   }
