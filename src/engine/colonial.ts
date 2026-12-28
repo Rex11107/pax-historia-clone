@@ -22,6 +22,7 @@ import { placeArmies } from './setup';
 import type { GameEvent, NationState, Tag } from './types';
 import { setSubject, subjectOf } from './vassals';
 import { al, atWar, changeOpinion, clamp, dateOf, di, emit, formatDate, NOBODY, rand, the, The, warsOf, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 export type { ColonialPath, InterestSeed };
 
@@ -417,7 +418,7 @@ export function execute(w: World, a: ColonialAction, sink: GameEvent[] = []): st
     if (a.path === 'acquisto') { post(w, a.from, 'colonie', ev.cost); changeOpinion(s, a.from, tag, 5); }
     else { post(w, a.decider, 'colonie', Math.round(ev.cost * 0.5)); changeOpinion(s, a.from, tag, -15); changeOpinion(s, a.decider, tag, 5); }
     const liq = c.liquidating; if (liq) liq.provinces = liq.provinces.filter((p) => !a.provinces.includes(p));
-    const list = a.provinces.map((p) => w.map.provinces[p].name);
+    const list = a.provinces.map((p) => placeName(w.map.provinces[p]));
     emit(w, { type: 'colonial', nations: [tag, a.from], text: a.path === 'acquisto'
       ? `${The(w, tag)} compra ${list.join(', ')} da ${name(w, a.from)} per ${ev.cost} milioni.`
       : `Con l'assenso ${di(w, a.decider)}, ${the(w, tag)} subentra ${al(w, a.from)} a ${list.join(', ')}.` }, sink);
@@ -556,7 +557,7 @@ function weeklyAdmin(w: World, sink: GameEvent[]) {
         const p = free[Math.floor(rand(s.seed, 'rivolta-p', id, s.day) * free.length)];
         s.owner[p] = NOBODY; s.controller[p] = NOBODY;
         ad.resistance -= 10;
-        emit(w, { type: 'colonial', nations: [tag], province: p, text: `Rivolta a ${w.map.provinces[p].name} (${seed.name}): l'autorità ${di(w, tag)} crolla, serve una spedizione.` }, sink);
+        emit(w, { type: 'colonial', nations: [tag], province: p, text: `Rivolta a ${placeName(w.map.provinces[p])} (${seed.name}): l'autorità ${di(w, tag)} crolla, serve una spedizione.` }, sink);
       }
     }
   }
@@ -662,7 +663,7 @@ export function sendExpedition(w: World, tag: Tag, targets: number[], sink: Game
   }
   if (!best) return false;
   unit.orders = [{ type: 'move', target: best.p, status: 'pending', label: 'spedizione' }];
-  emit(w, { type: 'expedition', nations: [tag], province: best.p, text: `${The(w, tag)} manda una spedizione verso ${w.map.provinces[best.p].name}.` }, sink);
+  emit(w, { type: 'expedition', nations: [tag], province: best.p, text: `${The(w, tag)} manda una spedizione verso ${placeName(w.map.provinces[best.p])}.` }, sink);
   return true;
 }
 

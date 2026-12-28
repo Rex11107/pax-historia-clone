@@ -8,6 +8,7 @@ import { BUILDINGS, buildings, type BuildingId } from '../engine/construction';
 import { composition, ETHNICITIES } from '../engine/ethnic';
 import type { MapData, Unit } from '../engine/types';
 import type { World } from '../engine/world';
+import { placeName } from '../scenario/nomiProvince';
 
 export const INK = '#1f2a33';
 const SEA = '#c4d3d4';
@@ -651,11 +652,11 @@ export class MapView {
       const order = this.world.map.provinces.filter((p) => visible(p.id) && p.area >= minArea && !p.tiny).sort((a, b) => b.area - a.area);
       for (const p of order) {
         const [x, y] = this.worldToScreen(p.c[0], -p.c[1]);
-        const tw = ctx.measureText(p.name).width;
+        const tw = ctx.measureText(placeName(p)).width;
         const box = [x - tw / 2 - 3, y + 9, x + tw / 2 + 3, y + 23];
         if (taken.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
         taken.push(box);
-        ctx.fillText(p.name, x, y + 16);
+        ctx.fillText(placeName(p), x, y + 16);
       }
     }
 
@@ -740,7 +741,7 @@ export class MapView {
       ctx.lineWidth = this.selectedProvince === id ? 3 : 1.4;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (s.controller[id] !== s.owner[id]) { ctx.fillStyle = prof[s.controller[id]]?.color ?? '#000'; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fill(); }
-      if (k >= 0.333) { ctx.font = '500 10px "Alegreya Sans", sans-serif'; ctx.fillStyle = 'rgba(31,42,51,0.8)'; ctx.fillText(p.name, x, y + r + 8); }
+      if (k >= 0.333) { ctx.font = '500 10px "Alegreya Sans", sans-serif'; ctx.fillStyle = 'rgba(31,42,51,0.8)'; ctx.fillText(placeName(p), x, y + r + 8); }
     }
 
     // pedine

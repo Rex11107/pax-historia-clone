@@ -9,6 +9,7 @@ import { colonialWeight } from './ethnic';
 import { RESOURCES, type ResourceId } from './resources';
 import type { GameEvent, Tag } from './types';
 import { emit, newId, rand, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 export type { BuildingId };
 
@@ -320,7 +321,7 @@ export function startProject(w: World, tag: Tag, p: number, b: BuildingId, sink?
   projects(w).push({ id: newId(s, 'c'), nation: tag, province: p, type: b, level: lvl, daysLeft: days, total: days, cost });
   const sub = (s.subjects ?? []).find((x) => x.overlord === tag && x.subject === s.owner[p]);
   if (sub) sub.invested = (sub.invested ?? 0) + cost;
-  if (tag === s.player) emit(w, { type: 'construction', nations: [tag], province: p, text: `Aperto il cantiere: ${info.label} (livello ${lvl}) a ${w.map.provinces[p].name}, ${cost} M, ${info.weeks(lvl)} settimane.` }, sink);
+  if (tag === s.player) emit(w, { type: 'construction', nations: [tag], province: p, text: `Aperto il cantiere: ${info.label} (livello ${lvl}) a ${placeName(w.map.provinces[p])}, ${cost} M, ${info.weeks(lvl)} settimane.` }, sink);
   return null;
 }
 
@@ -354,7 +355,7 @@ export function weeklyConstruction(w: World, sink: GameEvent[], days = 7) {
     const mine = owner === pr.nation || (s.subjects ?? []).some((x) => x.overlord === pr.nation && x.subject === owner && x.level !== 'tributario');
     if (!s.nations[pr.nation]?.alive || !mine) {
       projects(w).splice(projects(w).indexOf(pr), 1);
-      if (pr.nation === s.player) emit(w, { type: 'construction', nations: [pr.nation], province: pr.province, text: `Cantiere perduto a ${w.map.provinces[pr.province].name}: la provincia non è più nostra.` }, sink);
+      if (pr.nation === s.player) emit(w, { type: 'construction', nations: [pr.nation], province: pr.province, text: `Cantiere perduto a ${placeName(w.map.provinces[pr.province])}: la provincia non è più nostra.` }, sink);
       continue;
     }
     if (s.controller[pr.province] !== s.owner[pr.province]) continue;
@@ -364,7 +365,7 @@ export function weeklyConstruction(w: World, sink: GameEvent[], days = 7) {
     b[pr.province][pr.type] = Math.max(b[pr.province][pr.type] ?? 0, pr.level);
     touchBuildings();
     if (pr.nation === s.player || s.owner[pr.province] === s.player || w.profiles[pr.nation]?.major)
-      emit(w, { type: 'construction_done', nations: [pr.nation], province: pr.province, text: `Completata: ${BUILDINGS[pr.type].label} (livello ${pr.level}) a ${w.map.provinces[pr.province].name}.` }, sink);
+      emit(w, { type: 'construction_done', nations: [pr.nation], province: pr.province, text: `Completata: ${BUILDINGS[pr.type].label} (livello ${pr.level}) a ${placeName(w.map.provinces[pr.province])}.` }, sink);
   }
   aiConstruction(w, sink);
 }

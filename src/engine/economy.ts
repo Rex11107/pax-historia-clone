@@ -10,6 +10,7 @@ import { buildingIncome, industryOf, maintenanceOf, manpowerBonus, recruitDiscou
 import { tributeOf } from './vassals';
 import { colonyIncome } from './colonial';
 import { applyBudget, borrow, LOAN_MARKUP, post, repay } from './ledger';
+import { placeName } from '../scenario/nomiProvince';
 
 // Effetti meccanici delle politiche interne (il pannello "Interno" li mostra così come sono).
 export const POLICY_EFFECTS = {
@@ -199,7 +200,7 @@ export function recruit(w: World, tag: Tag, type: UnitType, province: number, si
     strength: men, maxStrength: spec.men, morale: 0.5, supply: 1, experience: 0, entrench: 0,
     location: province, move: null, orders: [], inBattle: false, recovering: 0,
   });
-  emit(w, { type: 'unit_raised', province, nations: [tag], text: `Arruolato un nuovo ${spec.label} a ${w.map.provinces[province].name}.` }, sink);
+  emit(w, { type: 'unit_raised', province, nations: [tag], text: `Arruolato un nuovo ${spec.label} a ${placeName(w.map.provinces[province])}.` }, sink);
   return null;
 }
 

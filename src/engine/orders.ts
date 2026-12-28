@@ -6,6 +6,7 @@ import { disengage } from './combat';
 import { TERRAIN_SPEED, type Edge } from './map';
 import type { Condition, GameEvent, Order, Unit, UnitType } from './types';
 import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 export const UNIT_STATS: Record<UnitType, { speed: number; attack: number; defense: number }> = {
   infantry: { speed: 22, attack: 1, defense: 1 },
@@ -135,7 +136,7 @@ export function validateOrder(w: World, u: Unit, o: Order): string | null {
   if (!types.includes(o.type)) return `tipo di ordine sconosciuto: ${o.type}`;
   if (o.type === 'move' || o.type === 'attack') {
     if (typeof o.target !== 'number' || !w.map.provinces[o.target]) return `provincia di destinazione inesistente: ${o.target}`;
-    if (!planPath(w, u, o.target, o.type === 'attack')) return `${w.map.provinces[o.target].name} non è raggiungibile per ${u.name} (territorio neutrale o nessun collegamento)`;
+    if (!planPath(w, u, o.target, o.type === 'attack')) return `${placeName(w.map.provinces[o.target])} non è raggiungibile per ${u.name} (territorio neutrale o nessun collegamento)`;
   }
   for (const c of [o.precondition, o.until]) {
     if (!c) continue;
@@ -196,7 +197,7 @@ function capture(w: World, u: Unit, p: number, sink: GameEvent[]) {
   // terra di nessuno (un'oasi indipendente): chi ci entra la occupa e la annette
   if (ctrl === NOBODY) {
     s.owner[p] = u.nation; s.controller[p] = u.nation;
-    emit(w, { type: 'province_captured', province: p, nations: [u.nation], text: `${The(w, u.nation)} occupa ${w.map.provinces[p].name}, terra di nessuno.` }, sink);
+    emit(w, { type: 'province_captured', province: p, nations: [u.nation], text: `${The(w, u.nation)} occupa ${placeName(w.map.provinces[p])}, terra di nessuno.` }, sink);
     return;
   }
   if (ctrl === u.nation || !atWar(s, u.nation, ctrl)) return;
@@ -206,7 +207,7 @@ function capture(w: World, u: Unit, p: number, sink: GameEvent[]) {
   const newCtrl = owner !== ctrl && (allied(s, u.nation, owner) || sameSide(s, u.nation, owner)) ? owner : u.nation;
   s.controller[p] = newCtrl;
   evictFrom(w, p);
-  emit(w, { type: 'province_captured', province: p, nations: [newCtrl, ctrl], text: `${w.map.provinces[p].name} passa sotto il controllo ${di(w, newCtrl)} (tolta ${al(w, ctrl)}).` }, sink);
+  emit(w, { type: 'province_captured', province: p, nations: [newCtrl, ctrl], text: `${placeName(w.map.provinces[p])} passa sotto il controllo ${di(w, newCtrl)} (tolta ${al(w, ctrl)}).` }, sink);
 }
 
 /** Giorni di sosta per prendere una provincia: tre, una settimana per una terra di nessuno (non basta passarci per
@@ -233,7 +234,7 @@ function besiege(w: World, u: Unit, sink: GameEvent[]) {
   if (u.move?.path.length && !(u.orders[0]?.type === 'attack' && u.orders[0].target === p)) { delete u.siege; return; }
   const days = u.siege?.p === p ? u.siege.days + 1 : 1;
   const need = occupyDays(w, p);
-  if (days === 1 && need > OCCUPY_DAYS && w.state.controller[p] !== NOBODY) emit(w, { type: 'siege', nations: [u.nation, w.state.controller[p]], province: p, text: `${u.name} pone l'assedio alla fortezza di ${w.map.provinces[p].name}: ${need} giorni.` }, sink);
+  if (days === 1 && need > OCCUPY_DAYS && w.state.controller[p] !== NOBODY) emit(w, { type: 'siege', nations: [u.nation, w.state.controller[p]], province: p, text: `${u.name} pone l'assedio alla fortezza di ${placeName(w.map.provinces[p])}: ${need} giorni.` }, sink);
   if (days >= need) { delete u.siege; capture(w, u, p, sink); return; }
   u.siege = { p, days };
 }
@@ -271,11 +272,11 @@ export function processUnit(w: World, u: Unit, sink: GameEvent[]) {
     if (!u.move || !u.move.path.length || u.move.path[u.move.path.length - 1] !== target) {
       const plan = planPath(w, u, target, o.type === 'attack');
       if (!plan) {
-        emit(w, { type: 'order_failed', nations: [u.nation], province: u.location, text: `${u.name}: ${w.map.provinces[target].name} non è più raggiungibile, ordine annullato.` }, sink);
+        emit(w, { type: 'order_failed', nations: [u.nation], province: u.location, text: `${u.name}: ${placeName(w.map.provinces[target])} non è più raggiungibile, ordine annullato.` }, sink);
         u.orders.shift(); u.move = null; continue;
       }
       u.move = { path: plan.path, progress: 0, legDays: 1, ...(plan.sea ? { sea: plan.sea } : {}) };
-      if (plan.sea && u.nation === w.state.player) emit(w, { type: 'embark', nations: [u.nation], province: plan.sea.from, text: `${u.name} si imbarca a ${w.map.provinces[plan.sea.from].name} per ${w.map.provinces[plan.sea.to].name}${plan.sea.via ? ` via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di mare).` }, sink);
+      if (plan.sea && u.nation === w.state.player) emit(w, { type: 'embark', nations: [u.nation], province: plan.sea.from, text: `${u.name} si imbarca a ${placeName(w.map.provinces[plan.sea.from])} per ${placeName(w.map.provinces[plan.sea.to])}${plan.sea.via ? ` via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di mare).` }, sink);
       startLeg(w, u);
     }
     advance(w, u, o, sink);
@@ -293,7 +294,7 @@ function advance(w: World, u: Unit, o: Order, sink: GameEvent[]) {
     if (!w.map.passable(next) || !canEnter(s, u.nation, next)) { u.move = null; return; } // ricalcolo il giorno dopo
     const hostile = hostileUnitsAt(s, u.nation, next);
     if (hostile.length && o.type === 'move' && next !== o.target) {
-      emit(w, { type: 'contact', nations: [u.nation, hostile[0].nation], province: next, text: `${u.name} incontra truppe nemiche a ${w.map.provinces[next].name} e si ferma in attesa di ordini.` }, sink);
+      emit(w, { type: 'contact', nations: [u.nation, hostile[0].nation], province: next, text: `${u.name} incontra truppe nemiche a ${placeName(w.map.provinces[next])} e si ferma in attesa di ordini.` }, sink);
       u.move = null; u.orders.shift(); return;
     }
     const need = u.move.legDays - u.move.progress;

@@ -2,6 +2,7 @@ import { techEffects } from './research';
 import type { GameEvent, Tag, Unit } from './types';
 import { cacheVersion, industryOf, level, logistics, provinceCapacity } from './construction';
 import { allied, canEnter, clamp, emit, enemiesOf, presence, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 /** Livello di rifornimento (0-1) per ogni provincia, dal punto di vista di una nazione. */
 export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array {
@@ -88,7 +89,7 @@ export function updateSupply(w: World, sink: GameEvent[]) {
     const before = u.supply;
     if (target > u.supply) u.supply = Math.min(target, u.supply + 0.25);
     else u.supply = Math.max(target, u.supply - (u.inBattle ? 0.06 : 0.04));
-    if (before >= 0.25 && u.supply < 0.25) emit(w, { type: 'out_of_supply', nations: [u.nation], province: u.location, text: `${u.name} è senza rifornimenti a ${w.map.provinces[u.location].name}.` }, sink);
+    if (before >= 0.25 && u.supply < 0.25) emit(w, { type: 'out_of_supply', nations: [u.nation], province: u.location, text: `${u.name} è senza rifornimenti a ${placeName(w.map.provinces[u.location])}.` }, sink);
     // attrito
     if (u.supply < 0.25) {
       const loss = Math.round(u.strength * 0.012 * (1 - u.supply / 0.25 + 0.3) * techEffects(w, u.nation).attrition);

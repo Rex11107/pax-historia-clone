@@ -12,6 +12,7 @@ import { peaceVerdict } from './politics';
 import type { GameEvent, NationState, Tag, War } from './types';
 import { atWar, changeOpinion, clamp, di, emit, nationName, type World } from './world';
 import { contracts } from './trade';
+import { placeName } from '../scenario/nomiProvince';
 
 // --- valore delle province e punteggio di guerra ---
 
@@ -157,7 +158,7 @@ export function checkCession(w: World, from: Tag, to: Tag, provinces: number[], 
   const warnings: string[] = [];
   const added: number[] = [];
   if (!set.size) return { cost: 0, refusal: 'nessuna provincia valida', warnings, added };
-  if (set.has(s.nations[from].capital)) return { cost: 0, refusal: `${w.map.provinces[s.nations[from].capital].name} è la capitale: si prende solo con l'annessione`, warnings, added };
+  if (set.has(s.nations[from].capital)) return { cost: 0, refusal: `${placeName(w.map.provinces[s.nations[from].capital])} è la capitale: si prende solo con l'annessione`, warnings, added };
   // raggiungibilità
   const reached = new Set<number>();
   const q: number[] = [];
@@ -179,8 +180,8 @@ export function checkCession(w: World, from: Tag, to: Tag, provinces: number[], 
     const orphans = [...before].filter((p) => !after.has(p) && !set.has(p));
     if (orphans.length) {
       const ov = orphans.reduce((a, p) => a + provinceValue(w, p), 0);
-      if (ov <= 0.06 * nationValue(w, from) || orphans.length <= 3) { for (const p of orphans) { set.add(p); added.push(p); } warnings.push(orphans.length === 1 ? `inclusa anche ${w.map.provinces[orphans[0]].name}, che resterebbe isolata` : `incluse anche ${orphans.map((p) => w.map.provinces[p].name).join(', ')}, che resterebbero isolate`); }
-      else return { cost: 0, refusal: `lascerebbe ${nationName(w, from)} spezzato in due: ${orphans.slice(0, 4).map((p) => w.map.provinces[p].name).join(', ')}${orphans.length > 4 ? '…' : ''} resterebbero staccate dalla capitale`, warnings, added };
+      if (ov <= 0.06 * nationValue(w, from) || orphans.length <= 3) { for (const p of orphans) { set.add(p); added.push(p); } warnings.push(orphans.length === 1 ? `inclusa anche ${placeName(w.map.provinces[orphans[0]])}, che resterebbe isolata` : `incluse anche ${orphans.map((p) => placeName(w.map.provinces[p])).join(', ')}, che resterebbero isolate`); }
+      else return { cost: 0, refusal: `lascerebbe ${nationName(w, from)} spezzato in due: ${orphans.slice(0, 4).map((p) => placeName(w.map.provinces[p])).join(', ')}${orphans.length > 4 ? '…' : ''} resterebbero staccate dalla capitale`, warnings, added };
     }
   }
   // costo: peso delle province sul totale del perdente, ridotto dalle rivendicazioni
@@ -240,8 +241,8 @@ export function liberationCheck(w: World, from: Tag, to: Tag, provinces: number[
     const orphans = [...before].filter((p) => !after.has(p) && !kept.has(p));
     if (orphans.length) {
       const ov = orphans.reduce((a, p) => a + provinceValue(w, p), 0);
-      if (ov <= 0.06 * nationValue(w, from) || orphans.length <= 3) { for (const p of orphans) kept.add(p); warnings.push(`incluse anche ${orphans.map((p) => w.map.provinces[p].name).join(', ')}, che resterebbero isolate`); }
-      else return { provinces: [], refusal: `lascerebbe ${nationName(w, from)} spezzato in due: ${orphans.slice(0, 4).map((p) => w.map.provinces[p].name).join(', ')}${orphans.length > 4 ? '…' : ''} resterebbero staccate dalla capitale`, warnings };
+      if (ov <= 0.06 * nationValue(w, from) || orphans.length <= 3) { for (const p of orphans) kept.add(p); warnings.push(`incluse anche ${orphans.map((p) => placeName(w.map.provinces[p])).join(', ')}, che resterebbero isolate`); }
+      else return { provinces: [], refusal: `lascerebbe ${nationName(w, from)} spezzato in due: ${orphans.slice(0, 4).map((p) => placeName(w.map.provinces[p])).join(', ')}${orphans.length > 4 ? '…' : ''} resterebbero staccate dalla capitale`, warnings };
     }
   }
   return { provinces: [...kept].sort((a, b) => a - b), refusal: null, warnings };
@@ -453,7 +454,7 @@ export function applyDemand(w: World, d: Demand, sink: GameEvent[]) {
       const ids = [...new Set([...d.provinces, ...chk.added])].filter((p) => s.owner[p] === d.from);
       for (const p of ids) { s.owner[p] = d.to; s.controller[p] = d.to; }
       recordLoss(w, d.from, ids);
-      emit(w, { type: 'cession', nations: [d.from, d.to], text: `${nationName(w, d.from)} cede ${ids.length === 1 ? w.map.provinces[ids[0]].name : `${ids.length} province (${ids.slice(0, 3).map((p) => w.map.provinces[p].name).join(', ')}${ids.length > 3 ? '…' : ''})`} a ${nationName(w, d.to)}.` }, sink);
+      emit(w, { type: 'cession', nations: [d.from, d.to], text: `${nationName(w, d.from)} cede ${ids.length === 1 ? placeName(w.map.provinces[ids[0]]) : `${ids.length} province (${ids.slice(0, 3).map((p) => placeName(w.map.provinces[p])).join(', ')}${ids.length > 3 ? '…' : ''})`} a ${nationName(w, d.to)}.` }, sink);
       break;
     }
     case 'liberate': {

@@ -10,6 +10,7 @@ import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, The, wars
 import { RESOURCES } from './resources';
 import { hasProgram } from './colonial';
 import { colonialWeight } from './ethnic';
+import { placeName } from '../scenario/nomiProvince';
 
 // Riflessi deterministici delle nazioni non giocanti (zero chiamate AI):
 // difendono, liberano le province occupate, attaccano dove hanno superiorità locale,
@@ -292,7 +293,7 @@ export function aiColonize(w: World, sink: GameEvent[]) {
     if (!best) continue;
     unit.orders = [{ type: 'move', target: best.p, status: 'pending', label: 'spedizione' }];
     // le potenze annunciano la partenza; l'occupazione è annunciata da capture()
-    if (colonial) emit(w, { type: 'expedition', nations: [tag], province: best.p, text: `${The(w, tag)} manda una spedizione verso ${w.map.provinces[best.p].name}.` }, sink);
+    if (colonial) emit(w, { type: 'expedition', nations: [tag], province: best.p, text: `${The(w, tag)} manda una spedizione verso ${placeName(w.map.provinces[best.p])}.` }, sink);
   }
 }
 

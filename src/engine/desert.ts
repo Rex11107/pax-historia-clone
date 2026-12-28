@@ -1,5 +1,6 @@
 import type { GameEvent, Tag } from './types';
 import { emit, NOBODY, the, type World } from './world';
+import { placeName } from '../scenario/nomiProvince';
 
 // Il deserto non si conquista con le truppe (non ci si entra): appartiene a chi controlla tutte le terre
 // transitabili che lo circondano (oasi, coste, terre abitate confinanti). Se attorno ci sono più padroni,
@@ -55,7 +56,7 @@ export function updateDeserts(w: World, sink?: GameEvent[]) {
   for (const [id, prev] of before) {
     const next = s.owner[id];
     if (next === prev) continue;
-    const name = w.map.provinces[id].name;
+    const name = placeName(w.map.provinces[id]);
     if (next !== NOBODY) gained.set(next, [...(gained.get(next) ?? []), name]);
     if (prev !== NOBODY) lost.set(prev, [...(lost.get(prev) ?? []), name]);
   }
