@@ -3,10 +3,12 @@ import type { GameState, MapData, NationProfile, NationState, Tag, Unit, UnitTyp
 import { NOBODY, rand, type World } from './world';
 import { updateDeserts } from './desert';
 import { colonialWeight } from './ethnic';
+import { FINANCE_1881, TARATURA } from '../scenario/finance1881';
 import { INITIAL_OPINIONS, INITIAL_TREATIES, NATIONS } from '../scenario/europe1881';
 import { AMERICAS_OCCUPATIONS, ARMY_SPLITS } from '../scenario/americas1881';
 import { mapKey, SAVE_VERSION } from './migrate';
 import { dayOf } from '../scenario/politics1881';
+import { seedCredit } from './credit';
 
 export const ROMAN = (n: number) => {
   const t: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
@@ -19,7 +21,11 @@ export const UNIT_LABEL: Record<UnitType, string> = { infantry: 'Corpo d\'armata
 
 export function profilesFor(): Record<Tag, NationProfile> {
   const out: Record<Tag, NationProfile> = {};
-  for (const [tag, p] of Object.entries(NATIONS)) out[tag] = { tag, ...p };
+  for (const [tag, p] of Object.entries(NATIONS)) {
+    // i bilanci veri del 1881 dove ci sono; per gli altri il gettito si stima dalla solidità delle finanze (corte 03, punto 6)
+    const f = FINANCE_1881[tag];
+    out[tag] = { tag, ...p, ...(f ? { navyCost: f.navy, rate: f.rate } : {}), ...(TARATURA[tag] ?? { fiscal: 0.1 + 0.008 * p.finance }) };
+  }
   return out;
 }
 
@@ -33,17 +39,17 @@ export function newGame(mapData: MapData, player: Tag = 'ITA', seed = 'regnum'):
   for (const tag of present) {
     const pr = profiles[tag];
     if (!pr) throw new Error(`profilo mancante per ${tag}`);
-    const pop = map.provinces.filter((p) => p.owner === tag).reduce((s, p) => s + p.pop * colonialWeight({ map } as World, tag, p.id), 0) * (profiles[tag]?.fiscal ?? 1);
+    const pop = map.provinces.filter((p) => p.owner === tag).reduce((s, p) => s + p.pop * colonialWeight({ map } as World, tag, p.id), 0);
     nations[tag] = {
       tag,
-      treasury: Math.round(pop / 1e6 * 4 * (0.5 + pr.finance / 100)),
+      treasury: Math.round(pop / 1e6 * 4 * (pr.fiscal ?? 1) * (0.5 + pr.finance / 100)),
       debt: pr.debt,
-      manpower: Math.round(pop * 0.004),
+      manpower: Math.round(pop * 0.004 * (pr.levy ?? 1)),
       stability: Math.round(pr.cohesion * 0.6 + 30),
       warExhaustion: 0,
       rail: pr.rail,
       opinion: {},
-      policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided' },
+      policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal' },
       capital: map.locate(pr.capital[0], pr.capital[1], tag) ?? map.nearest(pr.capital[0], pr.capital[1], tag),
       alive: true,
       turnLosses: 0,
@@ -97,6 +103,7 @@ export function newGame(mapData: MapData, player: Tag = 'ITA', seed = 'regnum'):
   });
 
   const w: World = { map, profiles, state };
+  seedCredit(w);
   updateDeserts(w); // il deserto circondato da un solo stato è suo fin dall'inizio
   for (const tag of present) placeArmies(w, tag);
   // eserciti già in campo al 1° gennaio 1881 (la Guerra del Pacifico): si staccano dal corpo principale

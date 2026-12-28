@@ -1,7 +1,7 @@
 import { techEffects } from './research';
 import type { GameEvent, Tag, Unit } from './types';
 import { cacheVersion, industryOf, level, logistics, provinceCapacity } from './construction';
-import { allied, canEnter, clamp, emit, enemiesOf, presence, type World } from './world';
+import { allied, canEnter, clamp, emit, enemiesOf, presence, type World, navalOf } from './world';
 import { placeName } from '../scenario/nomiProvince';
 
 /** Livello di rifornimento (0-1) per ogni provincia, dal punto di vista di una nazione. */
@@ -18,7 +18,7 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   if (s.controller[cap] === tag) seeds.push(cap);
   // rifornimento via mare: una grande marina rifornisce ogni costa propria (anche le colonie oltremare),
   // una marina media i porti, senza marina servono porti grandi (livello 2+)
-  const naval = w.profiles[tag].naval ?? 0;
+  const naval = navalOf(w, tag);
   const need = naval >= 30 ? 0 : naval >= 15 ? 1 : 2;
   // anche i porti occupati, con una marina almeno media: il Cile del 1880-83 riforniva per mare da Pisagua, Iquique e
   // Arica l'esercito che occupava Tarapacá e Lima; prima i porti presi al nemico non rifornivano nessuno

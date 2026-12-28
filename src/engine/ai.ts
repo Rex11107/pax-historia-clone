@@ -1,12 +1,12 @@
 import { geoKm } from './map';
 import { concludePeace, engineTerms, playerPeace, warScore } from './peace';
-import { aiFinances, aiMobilize, budget, loanRoom, recruit, takeLoan } from './economy';
+import { aiDemobilize, aiFinances, aiMobilize, budget, loanRoom, recruit, reserveOf, takeLoan } from './economy';
 import { moveCost, planPath } from './orders';
 import { attackPower, defensePower } from './combat';
 import { supplyMap } from './supply';
-import { provinceCapacity } from './construction';
+import { controlled, provinceCapacity } from './construction';
 import type { GameEvent, Tag, Unit, War } from './types';
-import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, The, warsOf, type World } from './world';
+import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, The, warsOf, type World, navalOf } from './world';
 import { RESOURCES } from './resources';
 import { hasProgram } from './colonial';
 import { colonialWeight } from './ethnic';
@@ -210,7 +210,7 @@ function planNation(w: World, tag: Tag, enemies: Set<Tag>) {
  *  obiettivi migliori o, se non c'è ancora un fronte, verso le coste nemiche più vicine. */
 function overseas(w: World, tag: Tag, enemies: Set<Tag>, targets: { p: number; score: number }[], stuck: Unit[]) {
   const s = w.state, map = w.map;
-  if (!stuck.length || (w.profiles[tag]?.naval ?? 0) <= 0) { for (const u of stuck) hold(u); return; }
+  if (!stuck.length || navalOf(w, tag) <= 0) { for (const u of stuck) hold(u); return; }
   let enemyMen = 0, engaged = 0;
   for (const u of s.units) {
     if (enemies.has(u.nation)) enemyMen += u.strength;
@@ -320,8 +320,8 @@ function peaceDue(w: World, war: War): boolean {
   return Math.max(weA, weD) >= 55 || (long && Math.max(weA, weD) > 35) || decided || age > 540;
 }
 
-/** Anni di entrate di debito oltre i quali chi si difende non arruola più a credito. */
-export const WAR_DEBT_YEARS = 4;
+/** Anni di entrate di credito che chi si difende tiene da parte: sotto, non arruola più a debito (il tetto è in credit.ts). */
+export const WAR_CREDIT_YEARS = 1;
 
 /** Settimane fra l'offerta di pace al giocatore e la pressione, e fra la pressione e la pace imposta. */
 export const PEACE_OFFER_WEEKS = 4, PEACE_PRESSURE_WEEKS = 4;
@@ -398,6 +398,25 @@ export function borderThreats(w: World) {
   return { near, armies };
 }
 
+/**
+ * In pace una grande potenza con i conti in attivo allarga l'esercito, un corpo a semestre, fino all'1,5% l'anno in più di quello
+ * del 1881 (corte 03, punto 7): la Germania passò da 430.000 a 580.000 uomini nel 1899. Chi ha perduto i suoi corpi in una
+ * campagna li ricostruisce: prima il Belgio, distrutto l'esercito in Congo, restava disarmato per sempre.
+ */
+function peaceArmy(w: World, tag: Tag, sink: GameEvent[]) {
+  const s = w.state, n = s.nations[tag], pr = w.profiles[tag], b = n.lastBudget;
+  if (pr.micro || !b) return;
+  const men = s.units.reduce((a, u) => a + (u.nation === tag ? u.maxStrength : 0), 0);
+  const rebuild = men < 0.7 * pr.armyPeace && pr.armyPeace >= 10000;
+  // un corpo a semestre per crescere, uno ogni due mesi per ricostruire
+  const every = rebuild ? 8 : 26;
+  if (Math.floor(s.day / 7) % every !== Math.floor(rand(s.seed, 'leva', tag) * every)) return;
+  if (rebuild) { if (b.net < 0 && n.treasury < 26) return; }
+  else if (!pr.major || b.net < 0.08 * b.income || n.treasury < 0.5 * reserveOf(w, tag) || n.manpower < 60000 || men + 20000 > pr.armyPeace * (1 + (0.015 * s.day) / 365.25)) return;
+  const own = controlled(w, tag).filter((p) => s.owner[p] === tag).sort((a, c) => w.map.provinces[c].pop * colonialWeight(w, tag, c) - w.map.provinces[a].pop * colonialWeight(w, tag, a) || a - c);
+  for (const p of own.slice(0, 5)) if (!recruit(w, tag, 'infantry', p, sink)) return;
+}
+
 export function aiEndOfTurn(w: World, sink: GameEvent[]) {
   const s = w.state;
   const threats = borderThreats(w);
@@ -405,7 +424,7 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     if (tag === s.player || !s.nations[tag].alive) continue;
     const n = s.nations[tag];
     aiFinances(w, tag);
-    if (!warsOf(s, tag).length) { borderAlert(w, tag, sink, threats); continue; }
+    if (!warsOf(s, tag).length) { borderAlert(w, tag, sink, threats); peaceArmy(w, tag, sink); aiDemobilize(w, tag); continue; }
     aiMobilize(w, tag); // la mobilitazione segue la guerra: sale se il nemico entra in casa, scende se si riduce
     // arruolamento nella provincia più popolosa e sicura, ma solo se serve: finché l'esercito non supera di metà
     // quello dei nemici (del doppio se il nemico è in casa). Prima chi era in guerra arruolava ogni settimana, anche contro
@@ -419,13 +438,15 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     let mine = 0, theirs = 0;
     for (const u of s.units) { if (u.nation === tag) mine += u.strength; else if (foes.has(u.nation) && theater[u.location] >= 0) theirs += u.strength; }
     const invaded = s.owner.some((o, p) => o === tag && foes.has(s.controller[p]));
+    // contro un nemico molto più debole l'esercito di una guerra passata si congeda lo stesso
+    if (!invaded && n.policies.mobilization === 'peace' && mine > 4 * theirs) aiDemobilize(w, tag);
     // in guerra difensiva si arruola anche a debito, fino a quattro anni di entrate: le guerre del secolo si pagavano
     // con i prestiti, e prima l'AI smetteva di arruolare proprio quando il debito saliva
     const defending = s.wars.some((x) => x.defenders.includes(tag));
     const income = Math.max(0, n.lastBudget?.income ?? budget(w, tag).income);
-    const credit = defending && n.debt < WAR_DEBT_YEARS * 52 * income;
-    if (mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 30 || credit) && n.manpower > 20000) {
-      if (n.treasury <= 30 && credit) takeLoan(w, tag, Math.min(loanRoom(w, tag), Math.max(10, Math.round(income * 4))));
+    const credit = defending && loanRoom(w, tag) > WAR_CREDIT_YEARS * 52 * income;
+    if (mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 13 || credit) && n.manpower > 20000) {
+      if (n.treasury <= 13 && credit) takeLoan(w, tag, Math.min(loanRoom(w, tag), Math.max(13, Math.round(income * 4))));
       // si arruola dove la leva rende davvero: la popolazione pesata col peso coloniale, come nelle leve del bilancio
       const wpop = (p: { id: number; pop: number }) => p.pop * colonialWeight(w, tag, p.id);
       const own = w.map.provinces.filter((p) => s.owner[p.id] === tag && s.controller[p.id] === tag).sort((a, b) => wpop(b) - wpop(a) || a.id - b.id);

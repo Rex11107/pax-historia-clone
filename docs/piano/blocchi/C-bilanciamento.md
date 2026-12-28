@@ -9,7 +9,7 @@ Quasi tutto è 🔴: si cambiano numeri che muovono l'intera simulazione.
 
 | area (corte) | interventi | misura |
 |---|---|---|
-| Economia (03) | esercito e flotta al costo storico; gettito per paese; spesa dell'IA a fasce; opere al 5-15% l'anno; interesse per paese e default (sostituisce il tetto provvisorio di 12 anni di entrate del debito volontario, `DEBT_CAP_YEARS` in `economy.ts`); crescita della popolazione | risparmio in pace delle grandi potenze fra 5 e 15% (dopo A2: Regno Unito 30%, Stati Uniti 43%, Germania 30%) |
+| ~~Economia (03)~~ fatto (ramo `bil/economia`, esito in fondo) | punti 6-11 del verdetto | `scripts/sim/bilanci.mts` |
 | ~~Guerra (01)~~ fatto (#40, esito sotto) | fuoco tecnologico; malattia e clima; rifornimento per km; occupazione dopo una sosta; assedi a contatore; artiglieria proporzionata | battaglie e perdite plausibili nelle guerre del rapporto |
 | ~~Intelligenza (02)~~ fatto (#38, esito sotto) | piano per gruppi con un obiettivo per fronte; guarnigioni; arruolamento a debito. Dopo B4: il Cile manda l'esercito sull'altopiano (Tarma), dove muore senza rifornimenti, e perde la Guerra del Pacifico nel 1881; con il Regno Unito in guerra coloniale pianificano anche i trenta Stati indiani (141 ms a turno contro 106) | nessun fronte sguarnito; Guerra del Pacifico verso il 1883 (l'ancora di Ancón c'è già, `War.resistance`); tempo del turno di nuovo vicino a `main` |
 | Coloniale (00): **regolamento di Berlino fatto** (#43, esito sotto); **restano** guerra coloniale come campagna con un fronte per coppia (passo 4) e la riconquista del Sudan | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-3 per seme), 0 fasi ripetute; Sudan compiuto (dopo B4: mai) |
@@ -186,3 +186,38 @@ restano entro un'unità di prima. Guerre nel rapporto 1881-1899: 12 (prima 10), 
 
 **Non fatto:** i partiti nazionali in Austria (l'anello di ferro resta un blocco solo) e la tensione per singola regione.
 
+## Esito dell'area economia (ramo `bil/economia`, 28 dicembre 2026)
+
+I punti 6-11 del verdetto 03 sono un solo lavoro coordinato, quindi un solo commit di motore: presi uno alla volta lasciano bilanci assurdi.
+
+| punto del verdetto 03 | com'è stato fatto |
+|---|---|
+| 6, spese e gettito | unità dichiarata: milioni di franchi oro. `finance1881.ts`: entrate, esercito, flotta, tasso di 27 Stati, con le fonti; `TARATURA` (generata da `scripts/sim/tara-bilanci.mts`) porta il modello su quei numeri. Per gli altri il gettito si stima da `finance`, e l'esercito di pace costa al più il 30% delle entrate. Spese civili in proporzione alle entrate ordinarie, +0,6% l'anno (`WAGNER`). Voce «Flotta» e politica navale (economia, ordinaria, programma: +3 punti di forza l'anno; `navalOf`) |
+| 7, fasce dell'IA | `aiFinances`: una decisione al trimestre. In attivo: flotta, opere, imposte basse; in disavanzo il cammino inverso. Il debito si ammortizza (1,3% l'anno) invece di sparire. `peaceArmy`: l'esercito cresce fino all'1,5% l'anno e chi l'ha perduto lo ricostruisce; `aiDemobilize`: dopo la guerra si congeda |
+| 8, opere | rendono fra il 5 e il 20% l'anno del costo, manutenzione tolta (prima 130-186%): `WORKS_YIELD`, `WORKS_INDUSTRY`, `EXTRA_LOT` |
+| 9, credito | `credit.ts`: tasso per paese con un premio vicino al tetto; tetto = 10 + 0,08 × `finance` anni di entrate (sostituisce `DEBT_CAP_YEARS`); insolvenza con taglio del 45% e controllo dei creditori per almeno dieci anni (niente prestiti né imposte basse, stabilità −4). Porta in moratoria fino al 20 dicembre 1881 (Muharrem); Tunisi ed Egitto già sotto controllo |
+| 10, popolazione | `population.ts`: crescita 1870-1913 per territorio (Maddison, tabella B-11), funzione della data: nessuno stato nuovo |
+| 11, indennità e sussidi | indennità: subito al più otto settimane di entrate, il resto a rate fino a un quinto delle entrate (1-10 anni); sussidi al più dieci settimane di entrate di chi li dà |
+| altro | una guerra contro soli Stati minori rincara l'esercito del 15%, non del 60%; il consenso risente solo di un disavanzo oltre il 5%; debito austro-ungarico da 15.000 a 9.750 (censimento USA 1880). Salvataggi versione 6 |
+
+**Misure** (`bilanci.mts`, seme `regnum`; `main` → ramo):
+
+| indicatore | prima | dopo |
+|---|---|---|
+| casse del mondo a fine 1899 | 314.179 M | 6075 M |
+| debito del mondo a fine 1899 (da 112-120.000) | 26.504 M | 110.706 M |
+| entrate del mondo, 1881 → 1899 | +93% | +35% |
+| risparmio nel 1899: Regno Unito, Germania, Italia, Stati Uniti | 50, 45, 49, 56% | 9, 7, 9, 4% |
+| debito britannico nel 1899 (storia: circa 16.000) | 0 | 19.000 |
+| Stati con oltre due anni di entrate in cassa | 62 | 3, tutti minuscoli |
+| insolvenze | 0 | 15, fra cui la Porta nel 1881 e il Portogallo nel 1896 (storia: 1892) |
+
+Traguardi coloniali su 4 semi invariati; guerre coloniali 11-22 per seme (prima 10-15). Governi del Regno Unito: 13, 5, 8, 8 sui semi
+`regnum`, `b`, `c`, `d`: il primo è **sopra la banda** 4-10. Belgio 5, 6, 6, 9; Francia 20, 19, 17, 14; Italia 8, 12, 12, 9.
+
+**Da ricontrollare**: le entrate segnate `[~]` in `finance1881.ts` (Francia, Germania, Russia, Austria-Ungheria, Italia e quasi tutti i
+minori) sono ordini di grandezza senza una fonte riscontrata; difesa e debiti delle grandi potenze sono documentati.
+
+**Non fatto**: sussidi dell'IA agli alleati (ultima fascia del punto 7); il debito degli Stati Uniti non scende come nella storia (10.700 →
+circa 5000 nel 1893); la Germania non avvia da sola il programma navale del 1898. L'esercito belga continua a morire di fame in Congo
+(succedeva già in `main`): è la campagna coloniale, corte 00, passo 4. **Ora si possono rifare costi e tempi delle opere** (corte 04).

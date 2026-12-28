@@ -2,10 +2,12 @@
 // forma, un passo di migrazione porta i salvataggi vecchi alla forma nuova invece di rifiutarli.
 // Deterministico e senza effetti esterni: riceve uno stato letto dal disco e la mappa, restituisce lo stato pronto.
 
+import { rescaleTreasury } from './ledger';
+import { profilesFor } from './setup';
 import type { GameState, MapData } from './types';
 
 /** Versione della forma dello stato. Si alza di uno a ogni cambiamento che un salvataggio vecchio non ha. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * Impronta della mappa: numero di province e centri arrotondati al decimo di grado. Cambia se le province si
@@ -54,6 +56,18 @@ const STEPS: Record<number, (s: Raw, map: MapData) => void> = {
   3: (s) => { delete s.ethnicBase; },
   // 4 → 5 (fase C): in Austria i polacchi pesano la metà fra i popoli estranei: il riferimento si ricalcola
   4: (s) => { delete s.ethnicBase; },
+  // 5 → 6 (fase C, economia): entrate e spese tornano ai valori storici, da due a sei volte più bassi. Le casse accumulate col
+  // vecchio metro varrebbero decenni di bilancio: si riportano ad al più un anno di entrate col metro nuovo. Politica navale nuova
+  5: (s) => {
+    const profiles = profilesFor();
+    for (const [tag, n] of Object.entries(s.nations!)) {
+      n.policies.navy ??= 'normal';
+      const scale = Math.min(1, profiles[tag]?.fiscal ?? 0.4);
+      rescaleTreasury(n, scale, 52 * scale * Math.max(1, n.lastBudget?.income ?? 10));
+      delete n.lastBudget;
+    }
+    s.credit ??= {};
+  },
 };
 
 export interface Migrated { state: GameState; warnings: string[] }

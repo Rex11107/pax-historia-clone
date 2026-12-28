@@ -143,7 +143,7 @@ export const ASIA_NATIONS: Record<string, P> = {
     militaryQuality: 30, cohesion: 40, finance: 4, armyPeace: 3000, temperament: 'sultanato marinaro dei tausug, protettorato spagnolo dal 1878 con una guarnigione a Jolo, ma ancora padrone dei suoi mari', goals: ['autonomia', 'tributo del Borneo del Nord'], rivals: ['SPA'], friends: [] }),
   // ===== Asia orientale (fase 7) =====
   CHI: base({ name: 'Impero Qing', short: ["l'", 'Impero Qing'], adjective: 'cinese', color: '#d8c25a', capital: [116.4, 39.9], government: 'impero', leader: 'Imperatore Guangxu (reggenza delle imperatrici vedove Cixi e Ci\'an; Li Hongzhang a Tianjin)',
-    militaryQuality: 30, cohesion: 45, finance: 15, armyPeace: 500000, fiscal: 0.15,
+    militaryQuality: 30, cohesion: 45, finance: 15, armyPeace: 500000, levy: 0.15,
     // debito: solo i prestiti esteri della Hongkong and Shanghai Bank garantiti dalle dogane (quelli del 1877-1878 in
     // ammortamento, due del 1881 per 1,4 milioni di sterline), circa 2,5 milioni di sterline in tutto; nessun debito
     // pubblico interno (elenco dei prestiti cinesi in un annuario di Hong Kong della metà degli anni 1880, trascritto su

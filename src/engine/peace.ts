@@ -10,7 +10,7 @@ import { RESOURCES, type ResourceId } from './resources';
 import { stanceRefusal, subjectOf, setSubject, type SubjectLevel } from './vassals';
 import { peaceVerdict } from './politics';
 import type { GameEvent, NationState, Tag, War } from './types';
-import { atWar, changeOpinion, clamp, di, emit, nationName, type World } from './world';
+import { atWar, changeOpinion, clamp, di, emit, nationName, type World, navalOf } from './world';
 import { contracts } from './trade';
 import { placeName } from '../scenario/nomiProvince';
 
@@ -129,7 +129,7 @@ function occupiedBy(w: World, winner: Tag, p: number): boolean {
 const collapsed = (w: World, winner: Tag, loser: Tag) => occupiedBy(w, winner, w.state.nations[loser]?.capital ?? -1);
 
 /** Porto proprio e marina sufficiente: si può arrivare via mare. */
-const seaPower = (w: World, t: Tag) => (w.profiles[t]?.naval ?? 0) >= 20 && w.map.provinces.some((p) => p.coast && w.state.owner[p.id] === t && (buildings(w)[p.id].porto ?? 0) >= 1);
+const seaPower = (w: World, t: Tag) => navalOf(w, t) >= 20 && w.map.provinces.some((p) => p.coast && w.state.owner[p.id] === t && (buildings(w)[p.id].porto ?? 0) >= 1);
 
 /** Componenti del territorio di una nazione collegate alla capitale, con un insieme di province tolte. */
 function connectedToCapital(w: World, tag: Tag, removed: Set<number>): Set<number> {
@@ -285,7 +285,7 @@ export function demandCost(w: World, d: Demand, antiGore = true): { cost: number
       const stance = stanceRefusal(w, d.to, d.from);
       if (stance) return { cost: 0, refusal: `${nationName(w, d.from)} ${stance}`, warnings: [] };
       const border = w.map.provinces.some((p) => s.owner[p.id] === d.from && w.map.adj[p.id].some((e) => s.owner[e.to] === d.to));
-      const colonial = seaPower(w, d.to) && (w.profiles[d.to]?.naval ?? 0) >= 40 && w.map.provinces.some((p) => s.owner[p.id] === d.from && p.coast);
+      const colonial = seaPower(w, d.to) && navalOf(w, d.to) >= 40 && w.map.provinces.some((p) => s.owner[p.id] === d.from && p.coast);
       if (!border && !colonial) return { cost: 0, refusal: 'troppo lontano: serve un confine comune o una marina coloniale e una costa', warnings: [] };
       // solo fra disuguali (corte 07, capo 5): prima la Spagna poteva fare del Portogallo un vassallo e la Serbia
       // della Bulgaria, allo stesso prezzo di Tunisi. Il perdente deve avere meno di un quarto degli abitanti e meno
@@ -422,7 +422,7 @@ function birth(w: World, tag: Tag, provinces: number[], liberator: Tag) {
   const capital = capProv !== null && provinces.includes(capProv) ? capProv : [...provinces].sort((a, b) => w.map.provinces[b].pop - w.map.provinces[a].pop)[0];
   const n: NationState = {
     tag, treasury: Math.round((pop / 1e6) * 2), debt: 0, manpower: Math.round(pop * 0.003), stability: 55, warExhaustion: 0, rail: pr.rail,
-    opinion: { [liberator]: 60 }, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided' }, capital, alive: true, turnLosses: 0,
+    opinion: { [liberator]: 60 }, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal' }, capital, alive: true, turnLosses: 0,
   };
   s.nations[tag] = n;
   for (const t of Object.keys(s.nations)) if (t !== tag) s.nations[t].opinion[tag] ??= 0;
@@ -484,11 +484,7 @@ export function applyDemand(w: World, d: Demand, sink: GameEvent[]) {
       break;
     }
     case 'indemnity': {
-      // un quarto subito (se c'è in cassa), il resto in un anno a rate settimanali
-      const now = Math.min(d.amount * 0.25, s.nations[d.from].treasury);
-      transfer(w, d.from, d.to, 'indennita', now);
-      const rest = d.amount - now;
-      (s.reparations ??= []).push({ payer: d.from, receiver: d.to, perWeek: Math.round((rest / 52) * 100) / 100, weeksLeft: 52 });
+      payIndemnity(w, d.from, d.to, d.amount);
       emit(w, { type: 'indemnity', nations: [d.from, d.to], text: `${nationName(w, d.from)} pagherà ${Math.round(d.amount)} milioni di indennità a ${nationName(w, d.to)}.` }, sink);
       break;
     }
@@ -623,6 +619,20 @@ export function reparationsOf(w: World, tag: Tag): number {
   for (const r of w.state.reparations ?? []) { if (r.receiver === tag) v += r.perWeek; if (r.payer === tag) v -= r.perWeek; }
   return Math.round(v * 100) / 100;
 }
+/**
+ * Indennità di guerra (corte 03, punto 11): un quarto subito, se c'è in cassa e al più otto settimane di entrate; il resto a rate
+ * che non superano un quinto delle entrate del vinto, da uno a dieci anni (la Francia pagò i cinque miliardi del 1871 in due e mezzo).
+ */
+export function payIndemnity(w: World, from: Tag, to: Tag, amount: number) {
+  const s = w.state;
+  const inc = income(w, from);
+  const now = Math.min(amount * 0.25, s.nations[from].treasury, inc * 8);
+  transfer(w, from, to, 'indennita', now);
+  const rest = amount - now;
+  const weeks = Math.min(520, Math.max(52, Math.ceil(rest / (0.2 * inc))));
+  (s.reparations ??= []).push({ payer: from, receiver: to, perWeek: Math.round((rest / weeks) * 100) / 100, weeksLeft: weeks });
+}
+
 export function weeklyReparations(w: World) {
   const s = w.state;
   for (const r of s.reparations ?? []) r.weeksLeft--;

@@ -9,7 +9,7 @@ import { techEffects } from './research';
 // migliora un poco le relazioni, in proporzione al peso che ha per l'economia di ciascuno.
 
 import { addTreaty, checkProposal } from './diplomacy';
-import { extraLots, industryOf } from './construction';
+import { extraLots, extraLotWeight, industryOf } from './construction';
 import { colonialWeight } from './ethnic';
 import { nationResources, RESOURCES, resourceValue, type ResourceId } from './resources';
 import type { GameEvent, GameState, Tag } from './types';
@@ -48,10 +48,16 @@ export function contractsOf(s: GameState, tag: Tag) { return contracts(s).filter
 
 const industry = (w: World, t: Tag) => industryOf(w, t);
 
+/**
+ * Quanto vale un lotto per le casse di uno Stato: la parte del suo valore che il fisco riesce a prendere (corte 03, punto 6).
+ * Vale per la rendita, per i prezzi e per ciò che si importa, altrimenti chi tassa poco guadagnerebbe rivendendo a prezzo pieno.
+ */
+const lotValue = (w: World, tag: Tag, r: ResourceId, ind = industry(w, tag)) => resourceValue(r, ind) * (w.profiles[tag]?.fiscal ?? 1);
+
 /** Lotti propri (province controllate) di una risorsa. */
 function ownLots(w: World, tag: Tag) {
   const s = w.state;
-  return nationResources(w.map, w.map.resources, s.controller, s.owner, tag, industry(w, tag), (i) => extraLots(w, i), (i) => colonialWeight(w, tag, i));
+  return nationResources(w.map, w.map.resources, s.controller, s.owner, tag, industry(w, tag), (i) => extraLots(w, i), (i) => colonialWeight(w, tag, i), (i, n) => extraLotWeight(w, i, n));
 }
 
 function flows(s: GameState, tag: Tag) {
@@ -75,15 +81,15 @@ export function effectiveResources(w: World, tag: Tag) {
   const r = ownLots(w, tag);
   const f = flows(w.state, tag);
   const ind = industry(w, tag);
-  let income = r.income;
+  let income = r.income * (w.profiles[tag]?.fiscal ?? 1);
   // un lotto esportato toglie quanto rendeva: i lotti coloniali rendono l'8%, quindi si toglie la media pesata
   for (const [res, q] of Object.entries(f.exports) as [ResourceId, number][]) {
     const n = r.count[res] ?? 0;
-    income -= resourceValue(res, ind) * Math.min(q, n) * (n ? (r.weighted[res] ?? n) / n : 1);
+    income -= lotValue(w, tag, res, ind) * Math.min(q, n) * (n ? (r.weighted[res] ?? n) / n : 1);
   }
-  for (const [res, q] of Object.entries(f.imports) as [ResourceId, number][]) income += resourceValue(res, ind) * q * scarcity(r.count[res] ?? 0);
+  for (const [res, q] of Object.entries(f.imports) as [ResourceId, number][]) income += lotValue(w, tag, res, ind) * q * scarcity(r.count[res] ?? 0);
   const oil = techEffects(w, tag).oilValue;
-  if (oil !== 1) income += resourceValue('petrolio', ind) * (r.weighted.petrolio ?? 0) * (oil - 1);
+  if (oil !== 1) income += lotValue(w, tag, 'petrolio', ind) * (r.weighted.petrolio ?? 0) * (oil - 1);
   const missing = (['carbone', 'ferro'] as ResourceId[]).filter((x) => !r.count[x] && !f.imports[x]);
   return { count: r.count, income: Math.round(income * 100) / 100, missing, ...f };
 }
@@ -114,10 +120,10 @@ export interface Quote {
 export function quote(w: World, seller: Tag, buyer: Tag, res: ResourceId, qty = 1): Quote {
   const s = w.state;
   const treaty = !!treatyBetween(s, seller, buyer, 'trade');
-  const perLot = Math.round(resourceValue(res, industry(w, seller)) * MARGIN * (treaty ? 1 : TARIFF) * 1000) / 1000;
+  const perLot = Math.round(lotValue(w, seller, res) * MARGIN * (treaty ? 1 : TARIFF) * 1000) / 1000;
   const total = Math.round(perLot * qty * 100) / 100;
   const ownB = ownLots(w, buyer).count[res] ?? 0;
-  const buyerValue = Math.round(resourceValue(res, industry(w, buyer)) * qty * scarcity(ownB) * 100) / 100;
+  const buyerValue = Math.round(lotValue(w, buyer, res) * qty * scarcity(ownB) * 100) / 100;
   const free = freeLots(w, seller, res);
   const q: Quote = { seller, buyer, res, qty, perLot, total, treaty, buyerValue, free, refusal: null };
   const player = s.player;
@@ -209,7 +215,7 @@ function aiTrade(w: World, sink: GameEvent[]) {
   const s = w.state;
   const tags = Object.keys(s.nations).filter((t) => t !== s.player && s.nations[t].alive && !w.profiles[t]?.micro && w.profiles[t]);
   for (const buyer of tags) {
-    if (industry(w, buyer) < 25 || s.nations[buyer].treasury < 10) continue;
+    if (industry(w, buyer) < 25 || s.nations[buyer].treasury < 2) continue;
     const eff = effectiveResources(w, buyer);
     const want = eff.missing[0];
     if (!want) continue;

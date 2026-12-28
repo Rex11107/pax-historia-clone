@@ -5,7 +5,7 @@ import { level } from './construction';
 import { disengage } from './combat';
 import { TERRAIN_SPEED, type Edge } from './map';
 import type { Condition, GameEvent, Order, Unit, UnitType } from './types';
-import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World } from './world';
+import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World, navalOf } from './world';
 import { placeName } from '../scenario/nomiProvince';
 
 export const UNIT_STATS: Record<UnitType, { speed: number; attack: number; defense: number }> = {
@@ -28,7 +28,7 @@ export const MIN_NAVAL = 10;
 export function canEmbark(w: World, tag: string, p: number): boolean {
   const pv = w.map.provinces[p];
   if (!pv.coast || w.state.controller[p] !== tag) return false;
-  const naval = w.profiles[tag]?.naval ?? 0;
+  const naval = navalOf(w, tag);
   if (naval < MIN_NAVAL) return false;
   return naval >= 30 || level(w, p, 'porto') >= 1;
 }
@@ -43,7 +43,7 @@ export function seaDays(w: World, a: number, b: number, nation = ''): number {
 /** Percorso con un tratto per mare: terra fino al porto, nave, terra fino all'obiettivo. */
 function seaPlan(w: World, u: Unit, target: number, attack: boolean): { path: number[]; days: number; sea: { from: number; to: number; days: number; pts?: number[]; via?: string[] } } | null {
   const s = w.state;
-  if ((w.profiles[u.nation]?.naval ?? 0) < MIN_NAVAL) return null;
+  if (navalOf(w, u.nation) < MIN_NAVAL) return null;
   const cost = moveCost(w, u, attack, target);
   const dFrom = w.map.distancesFrom(u.location, cost, 40);
   const ports: number[] = [];

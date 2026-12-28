@@ -2,7 +2,7 @@ import { aiMobilize } from './economy';
 import { transfer } from './ledger';
 import { geoKm } from './map';
 import { endSubjection, followers, subjectOf, warBlock } from './vassals';
-import { peaceAnswer, type Demand } from './peace';
+import { payIndemnity, peaceAnswer, type Demand } from './peace';
 import type { GameEvent, Tag, TreatyType, War } from './types';
 import { al, allied, atWar, canEnter, changeOpinion, dal, di, emit, newId, opinion, shortName, the, The, treatyBetween, warsOf, type World } from './world';
 import { placeName } from '../scenario/nomiProvince';
@@ -113,9 +113,8 @@ export function makePeace(w: World, a: Tag, b: Tag, terms: { cedeTo?: Tag; provi
   }
   if (terms.indemnity && terms.payer) {
     const recv = terms.payer === a ? b : a;
-    // al più ciò che ha in cassa più 300 milioni presi a prestito
-    const amount = Math.min(terms.indemnity, s.nations[terms.payer].treasury + 300);
-    transfer(w, terms.payer, recv, 'indennita', amount);
+    // legata alle entrate, non alle casse (corte 03, punto 11): al più due anni di entrate del vinto, quasi tutto a rate
+    payIndemnity(w, terms.payer, recv, Math.min(terms.indemnity, 104 * Math.max(1, s.nations[terms.payer].lastBudget?.income ?? 10)));
   }
   settleOccupations(w);
   for (const t of [a, b]) if (t !== s.player && !warsOf(s, t).length) s.nations[t].policies.mobilization = 'peace';
@@ -229,7 +228,9 @@ export function checkProposal(w: World, from: Tag, to: Tag, p: Proposal): string
     case 'subsidy': {
       const giver = p.giver ?? from;
       if (!p.amount || p.amount <= 0) return 'importo non valido';
-      if (p.amount > 400) return 'sussidio troppo alto (massimo 400 milioni in un accordo)';
+      // un sussidio pesa su chi lo dà: al più dieci settimane delle sue entrate (corte 03, punto 11)
+      const cap = Math.min(400, Math.round(10 * Math.max(1, s.nations[giver]?.lastBudget?.income ?? 40)));
+      if (p.amount > cap) return `sussidio troppo alto (massimo ${cap} milioni in un accordo)`;
       if (s.nations[giver].treasury < p.amount) return `${The(w, giver)} non ha ${p.amount} milioni in cassa`;
       // la stima non si compra (corte 06, giurato 3.1): un sussidio per coppia ogni sei mesi
       const receiver = giver === from ? to : from;

@@ -3,13 +3,15 @@ import { colonialWeight, ethnicStability } from './ethnic';
 import { researchCost, techEffects } from './research';
 import { ROMAN, UNIT_LABEL } from './setup';
 import type { Budget, GameEvent, Policies, Tag, UnitType } from './types';
-import { clamp, emit, enemiesOf, hostileUnitsAt, warsOf, type World } from './world';
+import { clamp, emit, enemiesOf, hostileUnitsAt, navalOf, rand, warsOf, type World } from './world';
 import { effectiveResources } from './trade';
 import { govEffects } from './politics';
 import { buildingIncome, industryOf, maintenanceOf, manpowerBonus, recruitDiscount } from './construction';
 import { tributeOf } from './vassals';
 import { colonyIncome } from './colonial';
 import { applyBudget, borrow, LOAN_MARKUP, post, repay } from './ledger';
+import { controlOf, CONTROL_STABILITY, debtCap, debtCapYears, debtRate, weeklyCredit } from './credit';
+import { popAt, populations } from './population';
 import { placeName } from '../scenario/nomiProvince';
 
 // Effetti meccanici delle politiche interne (il pannello "Interno" li mostra così come sono).
@@ -34,6 +36,12 @@ export const POLICY_EFFECTS = {
     guided: { stability: 0, exhaustion: 1, label: 'Stampa orientata' },
     censored: { stability: 4, exhaustion: 0.75, label: 'Censura' },
   },
+  // la flotta è una scelta di bilancio (corte 03, capo 12): un programma navale costa e in anni cambia chi arriva via mare
+  navy: {
+    reduced: { cost: 0.75, growth: -0.03, label: 'Flotta in economia' },
+    normal: { cost: 1, growth: 0, label: 'Flotta ordinaria' },
+    program: { cost: 1, growth: 0.06, label: 'Programma navale' },
+  },
 } as const;
 
 export const RECRUIT: Record<UnitType, { men: number; cost: number; label: string }> = {
@@ -42,7 +50,6 @@ export const RECRUIT: Record<UnitType, { men: number; cost: number; label: strin
   artillery: { men: 8000, cost: 9, label: 'brigata d\'artiglieria' },
 };
 
-/** costo settimanale (milioni) di mille uomini in armi in tempo di pace */
 /** Stanchezza di fondo di una guerra, a settimana: per una grande potenza un quinto contro soli Stati minori (fase C,
  *  corte 05, capo 12: prima la Francia contro il Uassulu si stancava quanto contro la Germania). */
 export function baseWeariness(w: World, tag: Tag): number {
@@ -52,7 +59,20 @@ export function baseWeariness(w: World, tag: Tag): number {
   return foes.some((f) => w.profiles[f]?.major) ? 0.3 : 0.06;
 }
 
-export const UPKEEP_PER_THOUSAND = 0.035;
+/** Quanto costa in più l'esercito in guerra: tutto contro una grande potenza, il solo corpo di spedizione contro soli Stati minori. */
+function warCost(w: World, tag: Tag): number {
+  if (!warsOf(w.state, tag).length) return 1;
+  return w.profiles[tag]?.major && baseWeariness(w, tag) < 0.3 ? 1.15 : 1.6;
+}
+
+/** Costo settimanale (milioni) di mille fanti in tempo di pace: 1.150 franchi l'anno a testa; ogni paese ha il suo `armyCost`. */
+export const UPKEEP_PER_THOUSAND = 0.022;
+/** Dove non c'è un bilancio storico, l'esercito di pace vive della terra e costa al più questa parte delle entrate ordinarie. */
+const LEVY_SHARE = 0.3;
+/** Quanto l'industria costruita in partita pesa sulle entrate, rispetto a quella del 1881 (il resto dell'opera rende in `WORKS_YIELD`). */
+export const WORKS_INDUSTRY = 0.04;
+/** Le spese civili crescono più della ricchezza (Adolph Wagner, 1883): scuole, poste, assicurazioni, sei millesimi l'anno. */
+export const WAGNER = 0.006;
 /** Mantenimento per arma, rispetto alla fanteria: foraggio e rimonta per la cavalleria, pezzi, munizioni e traino per l'artiglieria. */
 export const UPKEEP_ARM: Record<UnitType, number> = { infantry: 1, cavalry: 1.4, artillery: 1.5 };
 
@@ -84,14 +104,16 @@ export function budget(w: World, tag: Tag, idx?: ProvinceIndex): Budget {
   const s = w.state;
   const n = s.nations[tag];
   const pol = n.policies;
-  let popEff = 0, popOwn = 0, provinces = 0, occupied = 0;
-  const fiscal = w.profiles[tag]?.fiscal ?? 1;
+  const pr = w.profiles[tag];
+  let popEff = 0, provinces = 0, occupied = 0;
+  const fiscal = pr?.fiscal ?? 1;
+  const pops = populations(w);
   // senza indice (interfaccia, IA) se ne fa uno: costa un passaggio sulla mappa, come il ciclo di prima
   for (const i of (idx ?? provinceIndex(w)).touched.get(tag) ?? []) {
     // il peso coloniale vale anche per le province occupate (corte 03, capo 11): prima un'occupata in Cina rendeva
     // al Giappone il 25% della popolazione, un'annessa l'8%, e occupare conveniva più che annettere
-    const p = w.map.provinces[i].pop * fiscal * colonialWeight(w, tag, i);
-    if (s.owner[i] === tag) { popOwn += p; if (!w.map.provinces[i].impassable) provinces++; }
+    const p = pops[i] * colonialWeight(w, tag, i);
+    if (s.owner[i] === tag && !w.map.provinces[i].impassable) provinces++;
     if (s.owner[i] === tag && s.controller[i] === tag) popEff += p;
     else if (s.controller[i] === tag) { popEff += p * 0.25; occupied++; } // requisizioni nelle province occupate
   }
@@ -109,33 +131,54 @@ export function budget(w: World, tag: Tag, idx?: ProvinceIndex): Budget {
   // Fattore 0,85 a stabilità 0, 1 a 75, 1,05 a 100; sotto 30 i disordini tolgono un altro 5% delle entrate.
   // Prima l'Italia a stabilità 80 e a 15 aveva entrate e leva identiche
   const order = stabilityFactor(n.stability);
-  const income = ((popEff / 1e6) * (0.6 + (0.8 * ind) / 100) * POLICY_EFFECTS.tax[pol.tax].income * (1 + Math.min(0.15, trade * 0.03)) * coalMalus * gov.income + res.income + works) * order * (n.stability < UNREST ? 0.95 : 1);
+  // l'industria del 1881 e le conoscenze contano per intero, le opere costruite poco: un opificio non cambia il fisco di un impero
+  const indTax = clamp((pr?.industry ?? 30) + te.industry * 0.5 + (ind - (pr?.industry ?? 30) - te.industry * 0.5) * WORKS_INDUSTRY, 0, 130);
+  const taxed = (popEff / 1e6) * (0.6 + (0.8 * indTax) / 100) * fiscal * (1 + Math.min(0.15, trade * 0.03)) * coalMalus * gov.income;
+  const calm = order * (n.stability < UNREST ? 0.95 : 1);
+  const income = (taxed * POLICY_EFFECTS.tax[pol.tax].income + res.income + works) * calm;
+  // entrate con imposte ordinarie: la misura delle spese che non seguono la pressione fiscale
+  const ordinary = (taxed + res.income + works) * calm;
+  const years = s.day / 365.25;
   // costo per arma (corte 01, capo 12): cavalli e pezzi costano più dei fanti
   const men = s.units.filter((u) => u.nation === tag).reduce((x, u) => x + u.strength * UPKEEP_ARM[u.type], 0);
-  const war = warsOf(s, tag).length > 0;
-  const upkeep = (men / 1000) * UPKEEP_PER_THOUSAND * POLICY_EFFECTS.mobilization[pol.mobilization].upkeep * (war ? 1.6 : 1) * gov.upkeep;
+  const soldier = pr?.armyCost ?? Math.min(1, (LEVY_SHARE * ordinary) / (UPKEEP_PER_THOUSAND * Math.max(1, (pr?.armyPeace ?? 5000) / 1000)));
+  const upkeep = (men / 1000) * UPKEEP_PER_THOUSAND * soldier * POLICY_EFFECTS.mobilization[pol.mobilization].upkeep * warCost(w, tag) * gov.upkeep;
   // amministrazione: cresce con la dimensione dello Stato; governare territori occupati costa
-  const administration = income * (0.28 + Math.min(0.12, provinces * 0.0004)) + occupied * 0.05;
-  // spese civili (scuole, giustizia, sanità) per abitante; manutenzione delle opere
-  const civil = (popOwn / 1e6) * 0.1;
+  const administration = income * (0.08 + Math.min(0.06, provinces * 0.0003)) + occupied * 0.02;
+  // spese civili (scuole, giustizia, sanità, lavori): una parte delle entrate ordinarie che cresce negli anni
+  const civil = ordinary * (pr?.civil ?? 0.45) * (1 + WAGNER * years);
+  const fleet = fleetCost(w, tag);
   const maintenance = maintenanceOf(w, tag);
   const researchSpend = researchCost(w, tag);
-  const interest = ((n.debt * 0.045) / 52) * gov.interest;
+  const interest = ((n.debt * debtRate(w, tag, income * 52)) / 52) * gov.interest;
   const infrastructure = income * POLICY_EFFECTS.infrastructure[pol.infrastructure].cost;
-  const manpowerGain = Math.round(popEff * 7e-5 * POLICY_EFFECTS.mobilization[pol.mobilization].manpower * gov.manpower * manpowerBonus(w, tag) * order);
+  const manpowerGain = Math.round(popEff * (pr?.levy ?? 1) * 7e-5 * POLICY_EFFECTS.mobilization[pol.mobilization].manpower * gov.manpower * manpowerBonus(w, tag) * order);
   const r = (v: number) => Math.round(v * 100) / 100;
   const tradeNet = res.earn - res.pay;
   const tribute = tributeOf(w, tag);
   const repar = reparationsOf(w, tag);
   const colonies = colonyIncome(w, tag);
-  return { income: r(income), resources: r(res.income), trade: r(tradeNet), tribute: r(tribute), reparations: r(repar), colonies: r(colonies), works: r(works), upkeep: r(upkeep), administration: r(administration), civil: r(civil), maintenance: r(maintenance), research: r(researchSpend), interest: r(interest), infrastructure: r(infrastructure), net: r(income + tradeNet + tribute + repar + colonies - upkeep - administration - civil - maintenance - researchSpend - interest - infrastructure), manpowerGain };
+  return { income: r(income), resources: r(res.income), trade: r(tradeNet), tribute: r(tribute), reparations: r(repar), colonies: r(colonies), works: r(works), upkeep: r(upkeep), fleet: r(fleet), administration: r(administration), civil: r(civil), maintenance: r(maintenance), research: r(researchSpend), interest: r(interest), infrastructure: r(infrastructure), net: r(income + tradeNet + tribute + repar + colonies - upkeep - fleet - administration - civil - maintenance - researchSpend - interest - infrastructure), manpowerGain };
+}
+
+/**
+ * Costo settimanale della flotta: quello del 1881 (o una stima dalla forza navale) per il quadrato della forza di oggi, con le
+ * corazzate che rincarano del 2% l'anno; un programma navale aggiunge le nuove costruzioni.
+ */
+export function fleetCost(w: World, tag: Tag): number {
+  const pr = w.profiles[tag];
+  const pol = w.state.nations[tag].policies.navy;
+  const now = navalOf(w, tag), was = pr?.naval ?? 0;
+  const base = was > 0 ? (pr!.navyCost ?? 0.03 * was * was * (pr!.fiscal ?? 1)) * (now / was) ** 2 : 0.03 * now * now;
+  const yards = pol === 'program' ? 0.1 + 0.02 * now : 0;
+  return (base / 52) * (1 + (0.02 * w.state.day) / 365.25) * POLICY_EFFECTS.navy[pol].cost + yards;
 }
 
 /** `own`: le province della nazione, se chi chiama ha già l'indice (fase economica); altrimenti si cercano. */
 export function stabilityTarget(w: World, tag: Tag, own?: number[]): number {
   const n = w.state.nations[tag];
   const pol = n.policies;
-  return clamp(w.profiles[tag].cohesion * 0.6 + 30 + POLICY_EFFECTS.tax[pol.tax].stability + POLICY_EFFECTS.mobilization[pol.mobilization].stability + POLICY_EFFECTS.press[pol.press].stability + govEffects(w, tag).stability + ethnicStability(w, tag, own) - n.warExhaustion * 0.4, 0, 100);
+  return clamp(w.profiles[tag].cohesion * 0.6 + 30 + POLICY_EFFECTS.tax[pol.tax].stability + POLICY_EFFECTS.mobilization[pol.mobilization].stability + POLICY_EFFECTS.press[pol.press].stability + govEffects(w, tag).stability + ethnicStability(w, tag, own) - n.warExhaustion * 0.4 + (controlOf(w, tag) ? CONTROL_STABILITY : 0), 0, 100);
 }
 
 /** Aggiornamento economico settimanale (fine turno). */
@@ -146,19 +189,23 @@ export function weeklyEconomy(w: World, sink: GameEvent[]) {
   const budgets = new Map<Tag, Budget>();
   // la fase non cambia padroni né controllori: un indice solo per tutti i bilanci e le stabilità
   const idx = provinceIndex(w);
+  const borrowed = new Set<Tag>();
   for (const tag of Object.keys(s.nations)) if (s.nations[tag].alive) budgets.set(tag, budget(w, tag, idx));
   for (const [tag, b] of budgets) {
     const n = s.nations[tag];
     const pr = w.profiles[tag];
     n.lastBudget = b;
     if (applyBudget(w, tag, b.net) > 0) {
+      borrowed.add(tag);
       n.stability = clamp(n.stability - (1.2 - pr.finance / 100), 0, 100);
       if (tag === s.player) emit(w, { type: 'deficit', nations: [tag], text: 'Le casse sono vuote: il governo emette nuovo debito.' }, sink);
     }
     n.manpower += b.manpowerGain;
     n.rail = clamp(n.rail + POLICY_EFFECTS.infrastructure[n.policies.infrastructure].rail + govEffects(w, tag).rail, 0, 100);
+    const sail = POLICY_EFFECTS.navy[n.policies.navy].growth;
+    if (sail) { const before = navalOf(w, tag); n.fleet = clamp(before + sail, 0, 100) - pr.naval; }
     let pop = 0;
-    for (const i of idx.owned.get(tag) ?? []) pop += w.map.provinces[i].pop * colonialWeight(w, tag, i);
+    for (const i of idx.owned.get(tag) ?? []) pop += popAt(w, i) * colonialWeight(w, tag, i);
     pop ||= 1;
     if (warsOf(s, tag).length) n.warExhaustion = clamp(n.warExhaustion + (n.turnLosses / (pop / 1e6)) * 0.01 * POLICY_EFFECTS.press[n.policies.press].exhaustion * govEffects(w, tag).exhaustion * (1.3 - pr.cohesion / 100) + baseWeariness(w, tag), 0, 100);
     else n.warExhaustion = clamp(n.warExhaustion - 1.5, 0, 100);
@@ -167,11 +214,14 @@ export function weeklyEconomy(w: World, sink: GameEvent[]) {
     n.stability = clamp(n.stability + clamp(target - n.stability, -1.5, 1), 0, 100);
     if (n.stability < 25 && tag === s.player) emit(w, { type: 'unrest', nations: [tag], text: 'Disordini e scioperi nelle città: la stabilità interna è pericolosamente bassa.' }, sink);
   }
+  weeklyCredit(w, borrowed, sink);
 }
 
 export function setPolicy<K extends keyof Policies>(w: World, tag: Tag, key: K, value: Policies[K]): string | null {
   const opts = Object.keys(POLICY_EFFECTS[key]);
   if (!opts.includes(value as string)) return `valore non valido per ${key}: ${value}`;
+  if (key === 'tax' && value === 'low' && controlOf(w, tag)) return 'i creditori che amministrano le entrate non permettono di abbassare le imposte';
+  if (key === 'navy' && value === 'program' && !w.map.provinces.some((p) => p.coast && w.state.owner[p.id] === tag)) return 'senza coste non si costruisce una flotta';
   w.state.nations[tag].policies[key] = value;
   return null;
 }
@@ -205,10 +255,9 @@ export function recruit(w: World, tag: Tag, type: UnitType, province: number, si
 }
 
 
-/** Riserva che una nazione non giocante vuole tenere in cassa: 20 settimane di entrate. */
-export const reserveOf = (w: World, tag: Tag) => 20 * Math.max(1, w.state.nations[tag]?.lastBudget?.income ?? 10);
+/** Riserva che una nazione non giocante vuole tenere in cassa: 15 settimane di entrate. */
+export const reserveOf = (w: World, tag: Tag) => 15 * Math.max(1, w.state.nations[tag]?.lastBudget?.income ?? 10);
 
-/** Finanze delle nazioni non giocanti: oltre la riserva rimborsano il debito; in deficit alzano le imposte. */
 /** Mobilitazione di una nazione non giocante, proporzionata al nemico: generale se il nemico è in casa o vale
  *  almeno il 60% del proprio esercito, parziale dal 20%, nessuna per una guerra coloniale contro un piccolo
  *  stato. Prima ogni guerra era mobilitazione generale: la Francia contro Tunisi triplicava la spesa militare. */
@@ -222,33 +271,78 @@ export function aiMobilize(w: World, tag: Tag) {
   n.policies.mobilization = invaded || theirs >= mine * 0.6 ? 'full' : theirs >= mine * 0.2 ? 'partial' : 'peace';
 }
 
+/** Quota delle entrate che una nazione non giocante lascia al risparmio prima di spendere di più. */
+const MARGIN_LOW = 0.05, MARGIN_HIGH = 0.12;
+
+/**
+ * Politica di bilancio delle nazioni non giocanti, a fasce (corte 03, punto 7): riserva, poi flotta ed esercito, poi opere, poi
+ * imposte più basse; in disavanzo lo stesso cammino all'indietro. Una decisione al trimestre: un governo non cambia bilancio
+ * ogni settimana, e il risultato della scelta prima deve vedersi nel saldo.
+ */
 export function aiFinances(w: World, tag: Tag) {
-  const n = w.state.nations[tag];
+  const s = w.state, n = s.nations[tag], pr = w.profiles[tag];
   const b = n.lastBudget;
   if (!b) return;
   const reserve = reserveOf(w, tag);
   if (n.treasury > reserve && n.debt > 0) {
-    repay(w, tag, (n.treasury - reserve) * 0.25);
+    // il debito pubblico si ammortizza, non si estingue: il Regno Unito tolse 3.000 milioni di franchi in vent'anni. Chi ha due
+    // riserve in cassa rimborsa di più, come gli Stati Uniti
+    const quota = n.treasury > 2 * reserve ? n.debt * 0.0015 : n.debt * 0.00025;
+    repay(w, tag, Math.min((n.treasury - reserve) * 0.25, Math.max(quota, 0.02 * b.income)));
   }
-  if (b.net < 0 && n.treasury < 4 * b.income) n.policies.tax = 'high';
-  else if (n.policies.tax === 'high' && b.net > 0.15 * b.income && n.stability < 60) n.policies.tax = 'normal';
+  if (Math.floor(s.day / 7) % 13 !== Math.floor(rand(s.seed, 'bilancio', tag) * 13)) return;
+  const margin = b.net / Math.max(0.01, b.income);
+  const pol = n.policies;
+  const war = warsOf(s, tag).length > 0;
+  // in guerra si va prima a debito: le imposte si alzano solo a casse quasi vuote
+  if (margin < 0 && n.treasury < (war ? 0.15 : 0.5) * reserve) {
+    if (pol.navy === 'program') pol.navy = 'normal';
+    else if (pol.infrastructure === 'heavy') pol.infrastructure = 'normal';
+    else if (pol.tax === 'low') pol.tax = 'normal';
+    else if (pol.tax === 'normal') pol.tax = 'high';
+    else if (pol.infrastructure === 'normal') pol.infrastructure = 'none';
+    else if (pol.navy === 'normal' && pr.naval > 0 && !war) pol.navy = 'reduced';
+    return;
+  }
+  // le imposte alte sono un'emergenza (fanno cadere i governi): si tolgono appena c'è una scorta, o se senza di loro si resta in pari
+  if (pol.tax === 'high' && !war) { if (margin > 0.16 || (margin > 0.04 && n.treasury > 0.15 * reserve)) pol.tax = 'normal'; return; }
+  if (war || margin < MARGIN_LOW) return;
+  // prima si torna alla normalità
+  if (pol.infrastructure === 'none') { pol.infrastructure = 'normal'; return; }
+  if (pol.navy === 'reduced') { pol.navy = 'normal'; return; }
+  if (margin < MARGIN_HIGH || n.treasury < 0.5 * reserve) return;
+  // poi si spende l'avanzo
+  const coast = w.map.provinces.some((p) => p.coast && s.owner[p.id] === tag);
+  if (pol.navy === 'normal' && coast && pr.naval >= 15 && navalOf(w, tag) < 100) pol.navy = 'program';
+  else if (pol.infrastructure === 'normal' && n.rail < 100) pol.infrastructure = 'heavy';
+  else if (margin > 0.2 && pol.tax === 'normal' && !controlOf(w, tag)) pol.tax = 'low';
+}
+
+/**
+ * Smobilitazione: finita la guerra si congeda un corpo arruolato in partita ogni quattro settimane, finché l'esercito torna a
+ * quello di pace (che cresce dell'1,5% l'anno, `peaceArmy` in ai.ts). Gli uomini tornano nella riserva.
+ */
+export function aiDemobilize(w: World, tag: Tag) {
+  if (Math.floor(w.state.day / 7) % 4) return;
+  const s = w.state;
+  const mine = s.units.filter((u) => u.nation === tag);
+  if (mine.reduce((a, u) => a + u.strength, 0) <= w.profiles[tag].armyPeace * (1 + (0.015 * s.day) / 365.25) * 1.1) return;
+  const u = mine.filter((x) => x.id.startsWith(`${tag}-r`) && !x.inBattle && s.controller[x.location] === tag).pop();
+  if (!u) return;
+  s.nations[tag].manpower += Math.round(u.strength);
+  s.units.splice(s.units.indexOf(u), 1);
 }
 
 // --- debito volontario (corte 03, capo 6) ---
 // Il registro unico sapeva già rimborsare, ma lo usavano solo le nazioni non giocanti: il giocatore non poteva né
 // azzerare il debito né indebitarsi per una guerra. Le due azioni passano dal registro come tutte le altre.
 
-/**
- * Tetto provvisorio al debito volontario: dodici anni di entrate (il Regno Unito del 1881 ne aveva circa nove,
- * l'Italia sette e mezzo). Il tasso per paese e il default arrivano con il bilanciamento (corte 03, punto 9).
- */
-export const DEBT_CAP_YEARS = 12;
-
 /** Quanto si può ancora prendere in prestito (milioni incassati, sovrapprezzo escluso). */
 export function loanRoom(w: World, tag: Tag): number {
   const n = w.state.nations[tag];
   const inc = n?.lastBudget?.income ?? budget(w, tag).income;
-  return Math.max(0, Math.floor((DEBT_CAP_YEARS * 52 * Math.max(0, inc) - n.debt) / LOAN_MARKUP));
+  if (controlOf(w, tag)) return 0;
+  return Math.max(0, Math.floor((debtCap(w, tag, inc * 52) - n.debt) / LOAN_MARKUP));
 }
 
 /** Rimborso volontario: restituisce il motivo del rifiuto, o null. */
@@ -268,7 +362,7 @@ export function takeLoan(w: World, tag: Tag, amount: number): string | null {
   if (!n?.alive) return 'nazione inesistente';
   if (!(amount > 0)) return 'importo non valido';
   const room = loanRoom(w, tag);
-  if (amount > room) return room > 0 ? `i banchieri non prestano più di ${room} M` : `i banchieri non prestano più: il debito supera ${DEBT_CAP_YEARS} anni di entrate`;
+  if (amount > room) return room > 0 ? `i banchieri non prestano più di ${room} M` : controlOf(w, tag) ? 'i banchieri non prestano a chi è sotto il controllo dei creditori' : `i banchieri non prestano più: il debito supera ${Math.round(debtCapYears(w, tag))} anni di entrate`;
   borrow(w, tag, amount);
   return null;
 }

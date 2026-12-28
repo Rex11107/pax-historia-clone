@@ -2,6 +2,7 @@
 // L'agente non scrive mai lo stato: restituisce un intento; il codice valida ed esegue.
 
 import { applyProposal, checkProposal, describeProposal, type Proposal } from '../engine/diplomacy';
+import { controlOf } from '../engine/credit';
 import type { ChatMessage, GameEvent, Tag } from '../engine/types';
 import { atWar, changeOpinion, nationName, opinion, type World } from '../engine/world';
 import { chatJSON, type ChatMsg, type LLMConfig } from './client';
@@ -15,7 +16,7 @@ export function behavioralRules(w: World, tag: Tag): string[] {
   const n = s.nations[tag];
   const me = s.player;
   const r: string[] = [];
-  if (p.finance < 20 || n.treasury < 15) r.push('Sei in BANCAROTTA di fatto: non puoi promettere sussidi, prestiti o campagne costose. Cerchi denaro, non lo offri.');
+  if (p.finance < 20 || controlOf(w, tag) || n.treasury < 2 * (n.lastBudget?.income ?? 5)) r.push('Sei in BANCAROTTA di fatto: non puoi promettere sussidi, prestiti o campagne costose. Cerchi denaro, non lo offri.');
   else if (p.finance >= 75) r.push('Le tue finanze sono solide: puoi permetterti generosità calcolata, ma la fai pesare.');
   if (p.cohesion < 40) r.push('Il tuo stato è fragile al suo interno: una guerra lunga ti spaccherebbe. TEMI qualunque potenza possa sobillare le tue minoranze.');
   if (n.warExhaustion >= 50) r.push(`Il paese è STANCO DI GUERRA (${Math.round(n.warExhaustion)}/100): sei disposto a una pace anche dolorosa pur di finirla.`);

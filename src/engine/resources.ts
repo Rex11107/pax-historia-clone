@@ -226,7 +226,7 @@ export function resourceValue(r: ResourceId, industry: number): number {
  * provincia (il peso coloniale: l'oro della Costa d'Oro o il tè di Ceylon finivano nei bilanci delle colonie,
  * non in quello di Londra). Il conteggio resta pieno: la risorsa c'è, e conta per sapere se manca.
  */
-export function nationResources(map: GameMap, res: ResourceId[][], controller: Tag[], owner: Tag[], tag: Tag, industry: number, extra?: (i: number) => ResourceId[], weight?: (i: number) => number) {
+export function nationResources(map: GameMap, res: ResourceId[][], controller: Tag[], owner: Tag[], tag: Tag, industry: number, extra?: (i: number) => ResourceId[], weight?: (i: number) => number, extraWeight?: (i: number, total: number) => number) {
   const count: Partial<Record<ResourceId, number>> = {};
   /** lotti pesati col peso coloniale: quanto vale davvero per le casse ciò che si possiede */
   const weighted: Partial<Record<ResourceId, number>> = {};
@@ -235,10 +235,13 @@ export function nationResources(map: GameMap, res: ResourceId[][], controller: T
     if (controller[i] !== tag) continue;
     const occupied = owner[i] !== tag;
     const wt = weight ? weight(i) : 1;
-    for (const r of extra ? [...res[i], ...extra(i)] : res[i]) {
+    const own = res[i], more = extra ? extra(i) : [];
+    const mx = more.length && extraWeight ? wt * extraWeight(i, more.length) : wt;
+    for (let k = 0; k < own.length + more.length; k++) {
+      const r = k < own.length ? own[k] : more[k - own.length], x = k < own.length ? wt : mx;
       count[r] = (count[r] ?? 0) + 1;
-      weighted[r] = (weighted[r] ?? 0) + wt;
-      income += resourceValue(r, industry) * resourceShare(res[i], r) * (occupied ? 0.5 : 1) * wt;
+      weighted[r] = (weighted[r] ?? 0) + x;
+      income += resourceValue(r, industry) * resourceShare(own, r) * (occupied ? 0.5 : 1) * x;
     }
   }
   const missing = (['carbone', 'ferro'] as ResourceId[]).filter((r) => !count[r]);

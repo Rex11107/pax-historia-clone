@@ -8,6 +8,7 @@ import { BUILDINGS_1881, type BuildingId } from '../scenario/buildings1881';
 import { colonialWeight } from './ethnic';
 import { RESOURCES, type ResourceId } from './resources';
 import type { GameEvent, Tag } from './types';
+import { popAt } from './population';
 import { emit, newId, rand, type World } from './world';
 import { placeName } from '../scenario/nomiProvince';
 
@@ -184,6 +185,15 @@ export function industryOf(w: World, tag: Tag): number {
   return (c.ind = Math.max(0, Math.min(100, Math.round(base + bonus))));
 }
 
+/**
+ * Quota del prodotto di un'opera che torna allo Stato. Con la manutenzione e la parte che passa dall'industria
+ * (`WORKS_INDUSTRY` in economy.ts) un'opera rende fra il 5 e il 15% l'anno del suo costo (corte 03, punto 8): prima il 130-186%.
+ * È decrescente perché ogni livello rende come il primo ma costa di più.
+ */
+export const WORKS_YIELD = 0.05;
+/** Peso nelle casse dei lotti in più scavati o raccolti con un'opera; i lotti della provincia pesano 1. */
+export const EXTRA_LOT = 0.08;
+
 /** Entrate settimanali delle opere civili (campi, industrie, porti). */
 export function buildingIncome(w: World, tag: Tag): number {
   const b = buildings(w);
@@ -192,15 +202,15 @@ export function buildingIncome(w: World, tag: Tag): number {
   for (const p of controlled(w, tag)) {
     if (!works(w, tag, p)) continue;
     // la popolazione di una colonia lavora per il bilancio della colonia (corte 04, capo 2): come nelle entrate
-    const popM = (w.map.provinces[p].pop / 1e6) * colonialWeight(w, tag, p);
+    const popM = (popAt(w, p) / 1e6) * colonialWeight(w, tag, p);
     const l = b[p];
-    if (l.agricoltura) inc += l.agricoltura * (0.04 + popM * 0.05) * te.agri;
+    if (l.agricoltura) inc += l.agricoltura * (0.12 + popM * 0.15) * te.agri;
     if (l.tessile) inc += l.tessile * (0.1 + popM * 0.1) * inputEfficiency(w, tag, 'tessile') * te.industrialYield;
     if (l.chimica) inc += l.chimica * (0.12 + popM * 0.08) * inputEfficiency(w, tag, 'chimica') * te.industrialYield;
     if (l.siderurgia) inc += l.siderurgia * (0.15 + popM * 0.1) * inputEfficiency(w, tag, 'siderurgia') * te.industrialYield;
-    if (l.porto) inc += l.porto * 0.08;
+    if (l.porto) inc += l.porto * (0.5 + popM * 0.2);
   }
-  return Math.round(inc * 100) / 100;
+  return Math.round(inc * WORKS_YIELD * 100) / 100;
 }
 
 /** Lotti in più di risorse dalle opere: miniere (risorse minerarie) e campi (raccolto). */
@@ -213,6 +223,14 @@ export function extraLots(w: World, p: number): ResourceId[] {
   // giacimenti resi sfruttabili dalla ricerca (minette, Kiruna, Grozny, Kirkuk…), con le miniere
   for (const r of siteLots(w, p)) { out.push(r); for (let i = 0; i < (l.miniera ?? 0); i++) out.push(r); }
   return out;
+}
+
+/** Peso medio nelle casse dei `total` lotti in più di una provincia: pieno per i giacimenti della ricerca, `EXTRA_LOT` per le opere. */
+export function extraLotWeight(w: World, p: number, total: number): number {
+  const l = buildings(w)[p];
+  if (!l.miniera && !l.agricoltura) return 1; // solo giacimenti
+  const sites = siteLots(w, p).length;
+  return (sites + (total - sites) * EXTRA_LOT) / total;
 }
 
 /** Leva in più dalle bonifiche (contadini) e sconto sull'arruolamento dall'industria bellica. */
@@ -253,7 +271,7 @@ function computeLogistics(w: World, tag: Tag) {
   for (const c of s.trades ?? []) if (c.buyer === tag && ['carbone', 'ferro', 'petrolio', 'metalli'].includes(c.res)) lots += c.qty;
   for (const c of s.trades ?? []) if (c.seller === tag && ['carbone', 'ferro', 'petrolio', 'metalli'].includes(c.res)) lots -= c.qty;
   let popM = 0;
-  for (const i of mine) if (s.owner[i] === tag) popM += (w.map.provinces[i].pop / 1e6) * colonialWeight(w, tag, i);
+  for (const i of mine) if (s.owner[i] === tag) popM += (popAt(w, i) / 1e6) * colonialWeight(w, tag, i);
   const bell = totalLevel(w, tag, 'bellica') * inputEfficiency(w, tag, 'bellica');
   const rail = totalLevel(w, tag, 'ferrovia'), port = totalLevel(w, tag, 'porto');
   const capacity = Math.round(techEffects(w, tag).logistics * (industryOf(w, tag) + 15 * bell + 4 * Math.max(0, lots) + 4 * popM + 0.5 * rail + 1 * port));
@@ -267,17 +285,17 @@ function computeLogistics(w: World, tag: Tag) {
 export function provinceCapacity(w: World, p: number): number {
   const l = buildings(w)[p];
   const pv = w.map.provinces[p];
-  return Math.round(30 + 25 * (l.ferrovia ?? 0) + (pv.coast ? 15 * (l.porto ?? 0) : 0) + 10 * (l.fortezza ?? 0) + Math.min(40, (pv.pop / 1e6) * 20));
+  return Math.round(30 + 25 * (l.ferrovia ?? 0) + (pv.coast ? 15 * (l.porto ?? 0) : 0) + 10 * (l.fortezza ?? 0) + Math.min(40, (popAt(w, p) / 1e6) * 20));
 }
 
 // --- cantieri ---
 
 export function projects(w: World): Project[] { return (w.state.projects ??= []); }
 
-/** Cantieri aperti in contemporanea: 1 + uno ogni 15 M di entrate settimanali, massimo 6. */
+/** Cantieri aperti in contemporanea: 1 + uno ogni 10 M di entrate settimanali, massimo 6. */
 export function slots(w: World, tag: Tag): number {
   const inc = w.state.nations[tag]?.lastBudget?.income ?? 10;
-  return Math.max(1, Math.min(6, 1 + Math.floor(inc / 15)));
+  return Math.max(1, Math.min(6, 1 + Math.floor(inc / 10)));
 }
 
 /** Chi può costruire in una provincia: chi la possiede e controlla, o il suo signore (investimento in un vassallo). */
@@ -378,7 +396,9 @@ function aiConstruction(w: World, sink: GameEvent[]) {
     if (tag === s.player || !n.alive || w.profiles[tag]?.micro || tag === 'NUL') continue;
     // chi ha le casse piene costruisce di più
     const rich = n.treasury > reserveOf(w, tag);
-    if (n.treasury < 50 || projects(w).filter((x) => x.nation === tag).length >= Math.min(rich ? 4 : 2, slots(w, tag))) continue;
+    // la scorta minima segue le entrate: cinquanta milioni sono una settimana a Londra e un anno ad Atene
+    const floor = Math.min(40, 6 * (n.lastBudget?.income ?? 10));
+    if (n.treasury < floor + 5 || projects(w).filter((x) => x.nation === tag).length >= Math.min(rich ? 4 : 2, slots(w, tag))) continue;
     if (rand(s.seed, 'cantiere', tag, s.day) > (rich ? 0.8 : 0.35)) continue;
     // ordinate per popolazione pesata: le metropoli indiane non passano davanti a Londra e Manchester (corte 04, capo 2)
     const wpop = (p: { id: number; pop: number }) => p.pop * colonialWeight(w, tag, p.id);
@@ -407,14 +427,14 @@ function aiConstruction(w: World, sink: GameEvent[]) {
       .map((x) => [x.c.p, x.c.k] as [number, BuildingId]);
     for (const [p, k] of tries) {
       const cost = BUILDINGS[k].cost(level(w, p, k) + 1);
-      if (n.treasury - cost < 40) continue;
+      if (n.treasury - cost < floor) continue;
       if (!startProject(w, tag, p, k, sink)) break;
     }
   }
 }
 
 /** Manutenzione settimanale delle opere (milioni): fortezze e porti costano di più. */
-export const UPKEEP: Record<BuildingId, number> = { ferrovia: 0.01, porto: 0.03, fortezza: 0.04, agricoltura: 0.005, tessile: 0.01, chimica: 0.01, siderurgia: 0.015, bellica: 0.02, miniera: 0.01 };
+export const UPKEEP: Record<BuildingId, number> = { ferrovia: 0.005, porto: 0.01, fortezza: 0.02, agricoltura: 0.0025, tessile: 0.005, chimica: 0.005, siderurgia: 0.0075, bellica: 0.01, miniera: 0.005 };
 export function maintenanceOf(w: World, tag: Tag): number {
   const b = buildings(w);
   let m = 0;

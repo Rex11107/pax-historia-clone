@@ -2,7 +2,13 @@
 // giacimenti, mitragliatrice, cantieri altrui e debito volontario del giocatore.
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../src/engine/setup';
-import { budget, loanRoom, repayDebt, takeLoan } from '../src/engine/economy';
+import { aiDemobilize, aiFinances, budget, loanRoom, recruit, repayDebt, setPolicy, takeLoan, weeklyEconomy } from '../src/engine/economy';
+import { controlOf, debtCap, debtRate } from '../src/engine/credit';
+import { payIndemnity } from '../src/engine/peace';
+import { popAt } from '../src/engine/population';
+import type { GameEvent } from '../src/engine/types';
+import { navalOf } from '../src/engine/world';
+import { FINANCE_1881 } from '../src/scenario/finance1881';
 import { colonialWeight } from '../src/engine/ethnic';
 import { nationResources } from '../src/engine/resources';
 import { effectiveResources } from '../src/engine/trade';
@@ -187,5 +193,145 @@ describe('debito volontario (corte 03, capo 6)', () => {
     // c'è un tetto: oltre, i banchieri non prestano
     expect(takeLoan(w, 'ITA', loanRoom(w, 'ITA') + 1)).toMatch(/banchieri/);
     expect(takeLoan(w, 'ITA', -5)).toMatch(/importo/);
+  });
+});
+
+describe('bilanci del 1881 (corte 03, punti 5-6)', () => {
+  it('entrate, esercito e flotta sono quelli delle fonti', () => {
+    const w = newGame(MAP);
+    for (const [tag, f] of Object.entries(FINANCE_1881)) {
+      const b = budget(w, tag);
+      expect(b.income * 52 / f.income, `${tag}: entrate`).toBeCloseTo(1, 1);
+      expect(Math.abs(b.upkeep * 52 - f.army), `${tag}: esercito`).toBeLessThan(1 + f.army * 0.05);
+      expect(Math.abs((b.fleet ?? 0) * 52 - f.navy), `${tag}: flotta`).toBeLessThan(1 + f.navy * 0.05);
+    }
+  });
+
+  it('in pace una grande potenza risparmia al più il 15% delle entrate', () => {
+    const w = newGame(MAP);
+    for (const tag of ['GBR', 'FRA', 'GER', 'RUS', 'AUH', 'ITA', 'USA', 'TUR']) {
+      const b = budget(w, tag);
+      expect(b.net / b.income, tag).toBeGreaterThan(0.03);
+      expect(b.net / b.income, tag).toBeLessThan(0.17);
+    }
+  });
+
+  it('le opere rendono fra il 5 e il 20% l\'anno del loro costo, manutenzione tolta (punto 8)', () => {
+    const w = newGame(MAP);
+    const b = C.buildings(w);
+    const k = 'tessile';
+    for (const tag of ['FRA', 'GER', 'ITA', 'RUS']) {
+      // dodici opere insieme: l'industria è un numero intero e una sola opera cadrebbe sull'arrotondamento
+      const where = w.map.provinces.filter((x) => w.state.owner[x.id] === tag && !x.impassable && !(b[x.id][k] ?? 0)).sort((x, y) => y.pop - x.pop || x.id - y.id).slice(0, 12);
+      const net = () => { C.touchBuildings(); return budget(w, tag).income - C.maintenanceOf(w, tag); };
+      const n0 = net();
+      for (const p of where) b[p.id][k] = 1;
+      const gain = ((net() - n0) * 52) / (where.length * C.BUILDINGS[k].cost(1));
+      expect(gain, tag).toBeGreaterThan(0.05);
+      expect(gain, tag).toBeLessThan(0.2);
+    }
+  });
+});
+
+describe('credito (corte 03, punto 9)', () => {
+  it('ogni paese paga il suo tasso, più caro vicino al tetto', () => {
+    const w = newGame(MAP);
+    const y = (t: string) => budget(w, t).income * 52;
+    expect(debtRate(w, 'GBR', y('GBR'))).toBeLessThan(debtRate(w, 'ITA', y('ITA')));
+    const r0 = debtRate(w, 'ITA', y('ITA'));
+    w.state.nations.ITA.debt *= 1.6;
+    expect(debtRate(w, 'ITA', y('ITA'))).toBeGreaterThan(r0);
+  });
+
+  it('chi supera il tetto ed è in disavanzo fallisce: debito ridotto, creditori in casa', () => {
+    const w = newGame(MAP, 'ITA');
+    const n = w.state.nations.ITA;
+    n.debt = debtCap(w, 'ITA', budget(w, 'ITA').income * 52) * 1.1;
+    n.treasury = 0;
+    const d0 = n.debt;
+    const sink: GameEvent[] = [];
+    weeklyEconomy(w, sink);
+    expect(sink.some((e) => e.type === 'default' && e.nations?.includes('ITA'))).toBe(true);
+    expect(n.debt).toBeLessThan(d0 * 0.6);
+    expect(controlOf(w, 'ITA')).toBeTruthy();
+    expect(loanRoom(w, 'ITA')).toBe(0);
+    expect(setPolicy(w, 'ITA', 'tax', 'low')).toMatch(/creditori/);
+    // un solo fallimento: finché dura il controllo non se ne aggiunge un altro la settimana dopo
+    const again: GameEvent[] = [];
+    w.state.day += 7;
+    weeklyEconomy(w, again);
+    expect(again.some((e) => e.type === 'default' && e.nations?.includes('ITA'))).toBe(false);
+  });
+
+  it('il decreto di Muharrem: nel dicembre 1881 la Porta si accorda coi creditori', () => {
+    const w = newGame(MAP);
+    expect(budget(w, 'TUR').interest).toBe(0);
+    w.state.day = 360;
+    const sink: GameEvent[] = [];
+    weeklyEconomy(w, sink);
+    expect(sink.some((e) => e.type === 'default' && e.nations?.includes('TUR'))).toBe(true);
+    expect(w.state.nations.TUR.debt).toBeCloseTo(5200 * 0.55, -1);
+  });
+});
+
+describe('scelte di spesa (corte 03, punti 7, 10, 11)', () => {
+  it('il programma navale costa e fa crescere la flotta', () => {
+    const w = newGame(MAP, 'GER');
+    const f0 = budget(w, 'GER').fleet!;
+    expect(setPolicy(w, 'GER', 'navy', 'program')).toBeNull();
+    expect(budget(w, 'GER').fleet!).toBeGreaterThan(f0);
+    for (let i = 0; i < 52; i++) weeklyEconomy(w, []);
+    expect(navalOf(w, 'GER')).toBeGreaterThan(37);
+    expect(setPolicy(w, 'SWI', 'navy', 'program')).toMatch(/coste/);
+  });
+
+  it('chi ha un avanzo largo lo spende, chi è in disavanzo stringe', () => {
+    const w = newGame(MAP, 'SMR');
+    const n = w.state.nations.GBR;
+    n.lastBudget = { ...budget(w, 'GBR'), net: 10 };
+    n.treasury = 1000;
+    for (let i = 0; i < 13; i++) { w.state.day += 7; aiFinances(w, 'GBR'); }
+    expect([n.policies.navy, n.policies.infrastructure]).not.toEqual(['normal', 'normal']);
+    n.lastBudget = { ...n.lastBudget, net: -10 };
+    n.treasury = 0;
+    for (let i = 0; i < 39; i++) { w.state.day += 7; aiFinances(w, 'GBR'); }
+    expect(n.policies.tax).toBe('high');
+    expect(n.policies.navy).not.toBe('program');
+  });
+
+  it('finita la guerra si congedano i corpi arruolati', () => {
+    const w = newGame(MAP, 'SMR');
+    const s = w.state, n = s.nations.ITA;
+    n.treasury = 1000; n.manpower = 500000;
+    for (let i = 0; i < 6; i++) expect(recruit(w, 'ITA', 'infantry', n.capital)).toBeNull();
+    for (const u of s.units) if (u.nation === 'ITA') u.strength = u.maxStrength;
+    const men = () => s.units.reduce((a, u) => a + (u.nation === 'ITA' ? u.strength : 0), 0);
+    const m0 = men();
+    for (let i = 0; i < 40; i++) { s.day += 7; aiDemobilize(w, 'ITA'); }
+    expect(men()).toBeLessThan(m0);
+    expect(men()).toBeGreaterThan(w.profiles.ITA.armyPeace * 0.9);
+  });
+
+  it('la popolazione cresce con la data, più in Russia che in Francia', () => {
+    const w = newGame(MAP);
+    const paris = at(w, 2.35, 48.86), moscow = at(w, 37.6, 55.75);
+    const f0 = popAt(w, paris), r0 = popAt(w, moscow);
+    expect(f0).toBe(w.map.provinces[paris].pop);
+    w.state.day = 6939;
+    expect(popAt(w, moscow) / r0).toBeCloseTo(1.285, 1);
+    expect(popAt(w, moscow) / r0).toBeGreaterThan(popAt(w, paris) / f0);
+  });
+
+  it('un\'indennità si paga con le entrate, non con le casse', () => {
+    const w = newGame(MAP);
+    const s = w.state;
+    s.nations.FRA.lastBudget = budget(w, 'FRA');
+    s.nations.FRA.treasury = 5000;
+    const t0 = s.nations.GER.treasury;
+    payIndemnity(w, 'FRA', 'GER', 5000);
+    expect(s.nations.GER.treasury - t0).toBeLessThan(500);
+    const r = s.reparations!.at(-1)!;
+    expect(r.perWeek).toBeLessThanOrEqual(0.21 * s.nations.FRA.lastBudget!.income);
+    expect(r.weeksLeft).toBeGreaterThan(52);
   });
 });

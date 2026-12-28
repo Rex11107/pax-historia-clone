@@ -21,7 +21,7 @@ import { politicsOf } from './politics';
 import { placeArmies } from './setup';
 import type { GameEvent, NationState, Tag } from './types';
 import { setSubject, subjectOf } from './vassals';
-import { al, atWar, changeOpinion, clamp, dateOf, di, emit, formatDate, NOBODY, rand, the, The, warsOf, type World } from './world';
+import { al, atWar, changeOpinion, clamp, dateOf, di, emit, formatDate, NOBODY, rand, the, The, warsOf, type World, navalOf } from './world';
 import { placeName } from '../scenario/nomiProvince';
 
 export type { ColonialPath, InterestSeed };
@@ -254,7 +254,7 @@ function presence(w: World, tag: Tag, ids: number[]): number {
   for (const u of s.units) if (u.nation === tag) mine.push(u.location);
   const h = w.map.hops(mine, () => true, 2);
   if (ids.some((p) => h[p] >= 0)) return 15;
-  const naval = w.profiles[tag]?.naval ?? 0;
+  const naval = navalOf(w, tag);
   if (ids.some((p) => w.map.provinces[p].coast) && naval >= 30) return 5;
   if (ids.some((p) => w.map.provinces[p].coast) && naval >= 15) return 0;
   return -99;
@@ -695,7 +695,7 @@ export function spawnNation(w: World, tag: Tag, provinces: number[], sink: GameE
     const capital = capProv !== null && provinces.includes(capProv) ? capProv : [...provinces].sort((a, b) => w.map.provinces[b].pop - w.map.provinces[a].pop)[0];
     const n: NationState = {
       tag, treasury: Math.round((pop / 1e6) * 3), debt: 0, manpower: Math.round(pop * 0.005), stability: Math.round(pr.cohesion * 0.6 + 30), warExhaustion: 0, rail: 0,
-      opinion: {}, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided' }, capital, alive: true, turnLosses: 0,
+      opinion: {}, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal' }, capital, alive: true, turnLosses: 0,
     };
     s.nations[tag] = n;
     for (const t of Object.keys(s.nations)) if (t !== tag) { s.nations[t].opinion[tag] ??= 0; n.opinion[t] = 0; }

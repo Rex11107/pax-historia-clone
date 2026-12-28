@@ -239,7 +239,8 @@ function nationalTarget(w: World, tag: Tag, p: Party): number | null {
 export function drift(w: World, tag: Tag, ps: PoliticsState) {
   const s = w.state, n = s.nations[tag];
   const war = warsOf(s, tag).length > 0;
-  const deficit = (n.lastBudget?.net ?? 0) < 0;
+  // conta un disavanzo vero, oltre il 5% delle entrate: coi bilanci storici (corte 03) tutti vivono vicino al pareggio
+  const deficit = (n.lastBudget?.net ?? 0) < -0.05 * (n.lastBudget?.income ?? 0);
   const censored = n.policies.press === 'censored';
   const target = ps.parties.map((p) => {
     let t = nationalTarget(w, tag, p) ?? p.seats;

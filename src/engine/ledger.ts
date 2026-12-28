@@ -6,7 +6,7 @@
 // (`NationState.extra`), così il giocatore vede dove sono finiti i soldi e un test può controllare che
 //   casse a fine turno = casse a inizio turno + saldo del bilancio + movimenti straordinari.
 // Nessun altro punto del motore scrive `treasury` o `debt` (tests/ledger.test.ts lo controlla sui sorgenti).
-import type { Tag } from './types';
+import type { NationState, Tag } from './types';
 import type { World } from './world';
 
 export type EntryKind = 'cantieri' | 'arruolamenti' | 'colonie' | 'sussidi' | 'indennita' | 'rimborso' | 'prestito';
@@ -67,6 +67,19 @@ export function repay(w: World, tag: Tag, amount: number): number {
   n.treasury -= pay; n.debt -= pay;
   record(w, tag, 'rimborso', -pay);
   return pay;
+}
+
+/** Concordato coi creditori: una quota del debito è cancellata. Non muove le casse, quindi non è un movimento della settimana. */
+export function restructure(w: World, tag: Tag, share: number): number {
+  const n = w.state.nations[tag];
+  const cut = n.debt * share;
+  n.debt -= cut;
+  return cut;
+}
+
+/** Cambio di metro nei salvataggi vecchi (migrate.ts): le casse si riportano ai valori della versione nuova. */
+export function rescaleTreasury(n: NationState, scale: number, max: number) {
+  n.treasury = Math.min(n.treasury * scale, max);
 }
 
 /** Prestito volontario: entra `amount` in cassa, il debito cresce di `amount` più il sovrapprezzo d'emissione. */

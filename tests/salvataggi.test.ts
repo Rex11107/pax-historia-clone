@@ -36,6 +36,20 @@ describe('versioni dei salvataggi (corte 10, capo 1)', () => {
     expect(checkInvariants(w2)).toEqual([]);
   });
 
+  it('un salvataggio di prima della fase economia riporta le casse al metro nuovo', () => {
+    const w = newGame(M, 'GBR');
+    const old = JSON.parse(JSON.stringify(w.state)) as Record<string, any>;
+    old.version = 5; delete old.credit;
+    for (const n of Object.values(old.nations) as any[]) { delete n.policies.navy; n.treasury = 50000; n.lastBudget = { income: 115 }; }
+    const { state } = migrate(old, M);
+    expect(state.nations.GBR.policies.navy).toBe('normal');
+    // al più un anno di entrate: 50.000 milioni accumulati col vecchio gettito erano otto anni
+    expect(state.nations.GBR.treasury).toBeLessThan(2500);
+    const back = { ...w, state };
+    runTurn(back);
+    expect(Number.isFinite(state.nations.GBR.treasury)).toBe(true);
+  });
+
   it('un salvataggio senza numero di versione riceve gli elenchi mancanti', () => {
     const old = disk(newGame(MAP, 'FRA').state);
     delete old.version; delete old.chats; delete old.memory; delete old.events;
