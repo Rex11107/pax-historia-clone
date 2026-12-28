@@ -95,8 +95,18 @@ export interface NationProfile {
   redLines: string[];
   rivals: Tag[];
   friends: Tag[];
-  /** quota della ricchezza che lo Stato riesce davvero a tassare e mobilitare (default 1): imperi agrari con fisco debole (Cina Qing) */
+  /** quota della ricchezza che finisce nelle entrate dello Stato (scenario/finance1881.ts; senza dati si stima da `finance`) */
   fiscal?: number;
+  /** quota della popolazione che lo Stato riesce davvero a mobilitare (default 1): la Cina Qing ne leva poca */
+  levy?: number;
+  /** costo di un soldato rispetto alla base (volontari britannici e americani cari, coscritti russi a buon mercato) */
+  armyCost?: number;
+  /** spese civili sulle entrate ordinarie */
+  civil?: number;
+  /** costo annuo della flotta nel 1881, in milioni */
+  navyCost?: number;
+  /** tasso medio pagato sul debito */
+  rate?: number;
   /** microstato: non giocabile, senza esercito */
   micro?: boolean;
   /** nazione senza Stato nel 1881: nasce solo se una pace libera questo popolo */
@@ -203,6 +213,7 @@ export interface Policies {
   mobilization: 'peace' | 'partial' | 'full';
   infrastructure: 'none' | 'normal' | 'heavy';
   press: 'free' | 'guided' | 'censored';
+  navy: 'reduced' | 'normal' | 'program';
 }
 
 export interface NationState {
@@ -213,6 +224,8 @@ export interface NationState {
   stability: number; // 0-100
   warExhaustion: number; // 0-100
   rail: number; // 0-100, cresce con gli investimenti
+  /** punti di forza navale guadagnati o persi dal 1881 (politica navale) */
+  fleet?: number;
   /** opinione di questa nazione verso le altre, -100..100 (asimmetrica) */
   opinion: Record<Tag, number>;
   policies: Policies;
@@ -243,6 +256,8 @@ export interface Budget {
   /** entrate delle opere (campi, industrie, porti), già comprese in income */
   works?: number;
   upkeep: number;
+  /** esercizio della flotta e costruzioni navali */
+  fleet?: number;
   administration: number;
   /** spese civili (scuole, giustizia, sanità) */
   civil?: number;
@@ -326,6 +341,8 @@ export interface GameState {
   /** interessi coloniali, decisioni, colonie e crisi egiziana (assente nei salvataggi vecchi) */
   colonial?: import('./colonial').ColonialState;
   /** sussidi dell'ultimo anno, con la stima che hanno comprato (corte 06, giurato 3.1) */
+  /** Stati sotto il controllo dei creditori, o in trattativa (`moratorium`: giorno del concordato) */
+  credit?: Record<Tag, { since: number; rate: number; moratorium?: number }>;
   subsidies?: { giver: Tag; receiver: Tag; day: number; opinion: number }[];
   /** guerre fra nazioni non giocanti in attesa che il giocatore detti la pace (modalità "tutte") */
   pendingPeace?: { war: string; since: number }[];

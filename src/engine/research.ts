@@ -91,7 +91,7 @@ export const weeksFor = (w: World, x: Tech) => Math.round(x.weeks * (1 + 0.3 * y
 /** Costo settimanale per una nazione (i paesi piccoli pagano meno, ma vanno anche più piano). */
 export function weeklyCost(w: World, tag: Tag, x: Tech, sci?: Scientist): number {
   const inc = w.state.nations[tag]?.lastBudget?.income ?? 20;
-  return Math.round(x.cost * (0.3 + 0.7 * Math.min(1, inc / 40)) * (1 + (sci?.cost ?? 0)) * 100) / 100;
+  return Math.round(x.cost * (0.1 + 0.9 * Math.min(1, inc / 40)) * (1 + (sci?.cost ?? 0)) * 100) / 100;
 }
 
 /** Una risorsa è disponibile (propria, anche dai giacimenti scoperti, o importata)? */
@@ -133,7 +133,7 @@ export function scientistsFor(w: World, tag: Tag, x: Tech, except?: string): Sci
  */
 export function baseSpeed(w: World, t: Tag): number {
   const inc = w.state.nations[t]?.lastBudget?.income ?? 10;
-  const mass = Math.min(1, Math.sqrt(Math.max(0, inc) / 30));
+  const mass = Math.min(1, Math.sqrt(Math.max(0, inc) / 20));
   return (0.45 + industry(w, t) / 200) * (0.6 + 0.4 * mass);
 }
 

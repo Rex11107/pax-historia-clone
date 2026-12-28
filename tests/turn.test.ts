@@ -52,7 +52,7 @@ describe('ordine del turno', () => {
     expect(tag).toBeTruthy();
     const b = budget(w, tag);
     expect(b.colonies).toBeCloseTo(colonyIncome(w, tag), 2);
-    const lines = b.income + (b.trade ?? 0) + (b.tribute ?? 0) + (b.reparations ?? 0) + (b.colonies ?? 0) - b.upkeep - b.administration - (b.civil ?? 0) - (b.maintenance ?? 0) - (b.research ?? 0) - b.interest - b.infrastructure;
+    const lines = b.income + (b.trade ?? 0) + (b.tribute ?? 0) + (b.reparations ?? 0) + (b.colonies ?? 0) - b.upkeep - (b.fleet ?? 0) - b.administration - (b.civil ?? 0) - (b.maintenance ?? 0) - (b.research ?? 0) - b.interest - b.infrastructure;
     expect(b.net).toBeCloseTo(lines, 1);
     // la fase delle colonie non versa più nulla in cassa
     const before = w.state.nations[tag].treasury;

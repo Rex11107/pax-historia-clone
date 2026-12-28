@@ -3,6 +3,8 @@ import { Game, type Phase, type TurnOutcome } from '../game';
 import { describeProposal, TREATY_LABEL, type Proposal } from '../engine/diplomacy';
 import { budget, loanRoom, POLICY_EFFECTS, RECRUIT, recruit, repayDebt, setPolicy, stabilityTarget, takeLoan } from '../engine/economy';
 import { nearX, TERRAIN_NAME } from '../engine/map';
+import { controlOf, debtCapYears, debtRate } from '../engine/credit';
+import { popAt } from '../engine/population';
 import { ENTRY_LABEL, type EntryKind } from '../engine/ledger';
 import { RESOURCES, resourceLabel, type ResourceId } from '../engine/resources';
 import { callElection, crisisChance, OPTION_LABEL, politicsOf, PROGRAM_EFFECTS, REGIME_LABEL, resolveCrisis, THRESHOLD } from '../engine/politics';
@@ -20,7 +22,7 @@ import { projectsOf, researchSlots, tech } from '../engine/research';
 import { bondRate, cancelTrade, contractsOf, effectiveResources, freeLots, MAX_LOTS, proposeTradeTreaty, quote, signTrade, tradeTreatyRefusal, type Quote } from '../engine/trade';
 import { assignOrders, occupyDays, planPath } from '../engine/orders';
 import type { Condition, MapData, Order, Policies, Tag, Unit, UnitType } from '../engine/types';
-import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, treatyBetween } from '../engine/world';
+import { al, atWar, di, enemiesOf, formatDate, nationName, navalOf, opinion, shortName, treatyBetween } from '../engine/world';
 import { declareWar } from '../engine/diplomacy';
 import { chatJSON, usage } from '../llm/client';
 import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
@@ -384,7 +386,7 @@ export class App {
     return h('div', null,
       h('p', { class: 'sub' }, `${nationName(w, owner)}${ctrl !== owner ? ` — occupata da ${nationName(w, ctrl)}` : ''}`),
       h('dl', { class: 'facts' },
-        h('dt', null, 'Popolazione'), h('dd', null, p.pop.toLocaleString('it-IT')),
+        h('dt', null, 'Popolazione'), h('dd', null, Math.round(popAt(w, p.id)).toLocaleString('it-IT')),
         h('dt', null, 'Superficie'), h('dd', null, `${p.area.toLocaleString('it-IT')} km²`),
         ...(w.map.resources[id].length ? [h('dt', null, 'Risorse'), h('dd', null, w.map.resources[id].map(resourceLabel).join(', '))] : []),
         h('dt', null, 'Terreno'), h('dd', null, p.impassable ? `deserto intransitabile${p.region ? ` (${p.region})` : ''}` : `${TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}`),
@@ -672,7 +674,7 @@ export class App {
       const opts = POLICY_EFFECTS[key] as Record<string, { label: string }>;
       return h('div', { class: 'policy' }, h('h4', null, title), h('div', { class: 'seg' }, ...Object.entries(opts).map(([v, o]) => h('button', {
         class: n.policies[key] === v ? 'on' : '',
-        onclick: () => { setPolicy(w, me, key, v as Policies[K]); this.refreshTop(); this.render(); },
+        onclick: () => { const err = setPolicy(w, me, key, v as Policies[K]); if (err) this.toast(err); this.refreshTop(); this.render(); },
       }, o.label))), h('p', { class: 'sub' }, policyEffect(key, n.policies[key])));
     };
     // movimenti fuori bilancio: quelli della settimana in corso e di quella appena chiusa
@@ -682,7 +684,7 @@ export class App {
         ...Object.entries(e!).map(([k, v]) => h('tr', null, h('td', null, ENTRY_LABEL[k as EntryKind] ?? k), h('td', { class: `num ${v >= 0 ? 'pos' : 'neg'}` }, `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)))));
     return h('div', null,
       h('table', { class: 'budget' }, h('caption', null, 'Bilancio settimanale previsto (milioni)'),
-        row('Entrate fiscali', b.income - (b.resources ?? 0) - (b.works ?? 0), 1), row('Risorse delle province', b.resources ?? 0, 1), row('Campi, industrie e porti', b.works ?? 0, 1), row('Commercio (saldo)', b.trade ?? 0, (b.trade ?? 0) >= 0 ? 1 : -1), ...(b.tribute ? [row(b.tribute > 0 ? 'Tributi dei vassalli' : 'Tributo al signore', b.tribute, b.tribute > 0 ? 1 : -1)] : []), ...(b.reparations ? [row(b.reparations > 0 ? 'Indennità di guerra incassate' : 'Indennità di guerra da pagare', b.reparations, b.reparations > 0 ? 1 : -1)] : []), ...(b.colonies ? [row('Colonie (saldo)', b.colonies, b.colonies > 0 ? 1 : -1)] : []), row('Mantenimento esercito', b.upkeep), row('Amministrazione', b.administration), row('Spese civili', b.civil ?? 0), row('Manutenzione delle opere', b.maintenance ?? 0), row('Ricerca', b.research ?? 0), row('Interessi sul debito', b.interest), row('Opere pubbliche', b.infrastructure),
+        row('Entrate fiscali', b.income - (b.resources ?? 0) - (b.works ?? 0), 1), row('Risorse delle province', b.resources ?? 0, 1), row('Campi, industrie e porti', b.works ?? 0, 1), row('Commercio (saldo)', b.trade ?? 0, (b.trade ?? 0) >= 0 ? 1 : -1), ...(b.tribute ? [row(b.tribute > 0 ? 'Tributi dei vassalli' : 'Tributo al signore', b.tribute, b.tribute > 0 ? 1 : -1)] : []), ...(b.reparations ? [row(b.reparations > 0 ? 'Indennità di guerra incassate' : 'Indennità di guerra da pagare', b.reparations, b.reparations > 0 ? 1 : -1)] : []), ...(b.colonies ? [row('Colonie (saldo)', b.colonies, b.colonies > 0 ? 1 : -1)] : []), row('Mantenimento esercito', b.upkeep), ...(b.fleet ? [row('Flotta', b.fleet)] : []), row('Amministrazione', b.administration), row('Spese civili', b.civil ?? 0), row('Manutenzione delle opere', b.maintenance ?? 0), row('Ricerca', b.research ?? 0), row('Interessi sul debito', b.interest), row('Opere pubbliche', b.infrastructure),
         h('tr', { class: 'total' }, h('td', null, 'Saldo'), h('td', { class: `num ${b.net >= 0 ? 'pos' : 'neg'}` }, `${b.net >= 0 ? '+' : '−'}${Math.abs(b.net).toFixed(1)}`))),
       ...extraTable(),
       h('dl', { class: 'facts' },
@@ -703,11 +705,12 @@ export class App {
           if (!err) { this.refreshTop(); this.render(); }
         };
         const room = loanRoom(w, me);
+        const ctrl = controlOf(w, me);
         return h('div', { class: 'policy' }, h('h4', null, 'Debito'),
           h('div', { class: 'debt-row' }, input, h('span', null, ' M'),
             h('button', { disabled: n.debt <= 0 || n.treasury <= 0, onclick: act(repayDebt, (_v, d) => `Rimborsati ${Math.round(-d)} M di debito.`) }, 'Rimborsa'),
             h('button', { disabled: room <= 0, onclick: act(takeLoan, (v, d) => `Prestito di ${v} M: il debito cresce di ${Math.round(d)} M.`) }, 'Prendi in prestito')),
-          h('p', { class: 'sub' }, `Il rimborso usa le casse (al più quanto c'è). Un prestito costa il 10% in più di quanto rende, e ogni anno il 4,5% d'interesse. Si può ancora prendere in prestito fino a ${room.toLocaleString('it-IT')} M.`));
+          h('p', { class: 'sub' }, `Il rimborso usa le casse (al più quanto c'è). Un prestito costa il 10% in più di quanto rende. Paghiamo il ${(debtRate(w, me, b.income * 52) * 100).toFixed(1).replace('.', ',')}% l'anno, di più quando ci si avvicina al tetto. ${ctrl ? 'I creditori amministrano una parte delle entrate: niente prestiti, niente imposte basse, stabilità −4.' : `Il tetto è ${Math.round(debtCapYears(w, me))} anni di entrate: si può ancora prendere in prestito fino a ${room.toLocaleString('it-IT')} M. Chi lo supera ed è in disavanzo fallisce, e i creditori ne controllano le finanze per almeno dieci anni.`}`));
       })(),
       (() => {
         const r = effectiveResources(w, me);
@@ -717,7 +720,7 @@ export class App {
           Object.keys(r.imports).length ? h('p', { class: 'sub' }, `Importate: ${(Object.entries(r.imports) as [ResourceId, number][]).map(([x, q]) => `${resourceLabel(x)} ×${q}`).join(' · ')}`) : null,
           r.missing.length ? h('p', { class: 'sub' }, `Mancano ${r.missing.join(' e ')}: ${r.missing.includes('carbone') && w.profiles[me].industry >= 50 ? 'senza carbone le entrate calano del 5%' : ''}${r.missing.length === 2 && w.profiles[me].industry >= 50 ? '; ' : ''}${r.missing.includes('ferro') ? 'senza ferro l\'artiglieria costa il 30% in più' : ''}.`) : null);
       })(),
-      policy('tax', 'Imposte'), policy('mobilization', 'Esercito'), policy('infrastructure', 'Ferrovie e opere'), policy('press', 'Stampa'),
+      policy('tax', 'Imposte'), policy('mobilization', 'Esercito'), policy('navy', `Marina (forza ${Math.round(navalOf(w, me))}/100)`), policy('infrastructure', 'Ferrovie e opere'), policy('press', 'Stampa'),
     );
   }
 
@@ -1072,6 +1075,7 @@ function policyEffect(key: keyof Policies, v: string): string {
   if (key === 'tax') parts.push(`entrate ${pct(e.income as number)}`, `stabilità ${signed(e.stability as number)}`);
   if (key === 'mobilization') parts.push(`costo dell'esercito ${pct(e.upkeep as number)}`, `leva ${pct(e.manpower as number)}`, `stabilità ${signed(e.stability as number)}`);
   if (key === 'infrastructure') parts.push(`costo ${Math.round((e.cost as number) * 100)}% delle entrate`, `ferrovie +${e.rail}/settimana`);
+  if (key === 'navy') parts.push(`costo della flotta ${pct(e.cost as number)}${v === 'program' ? ' più le nuove navi' : ''}`, `forza navale ${(e.growth as number) > 0 ? '+' : ''}${String(Math.round((e.growth as number) * 520) / 10).replace('.', ',')} l'anno`);
   if (key === 'press') parts.push(`stabilità ${signed(e.stability as number)}`, `stanchezza di guerra ${pct(e.exhaustion as number)}`);
   return parts.join(', ').replace(/^(entrate 0%, stabilità 0|costo dell'esercito 0%, leva 0%, stabilità 0|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
 }

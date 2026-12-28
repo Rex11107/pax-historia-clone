@@ -54,7 +54,7 @@ export const NATIONS: Record<string, P> = {
     name: 'Impero austro-ungarico', short: ["l'", 'Austria-Ungheria'], adjective: 'austro-ungarico', color: '#d1b347', capital: [16.37, 48.21], major: true,
     government: 'duplice monarchia', leader: 'Imperatore Francesco Giuseppe; ministro degli esteri Haymerle',
     industry: 52, militaryQuality: 60, cohesion: 35, finance: 45, naval: 35, rail: 50, doctrine: 'defensive',
-    armyPeace: 280000, debt: 15000,
+    armyPeace: 280000, debt: 9750, // 1.881 M$ (censimento USA 1880, vol. VII, «Public indebtedness»); prima 15.000
     temperament: 'conservatrice e diffidente; teme il nazionalismo slavo e l\'irredentismo italiano',
     goals: ['egemonia nei Balcani occidentali', 'contenere la Russia nei Balcani', 'mantenere Bosnia-Erzegovina'],
     redLines: ['cessione del Trentino o di Trieste', 'grande Serbia o grande Bulgaria'],

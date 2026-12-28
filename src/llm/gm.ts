@@ -65,7 +65,7 @@ export function applyTranslation(w: World, json: Record<string, unknown>, sink: 
     if (orders.length > errs.length) applied.push(`${unit.name}: ${orders.length - errs.length} ordini`);
   }
   const pol = asObj(json.policies);
-  for (const key of ['tax', 'mobilization', 'infrastructure', 'press'] as const) {
+  for (const key of ['tax', 'mobilization', 'infrastructure', 'press', 'navy'] as const) {
     if (pol[key] === undefined) continue;
     const err = setPolicy(w, me, key, String(pol[key]) as Policies[typeof key]);
     if (err) errors.push(err); else applied.push(`politica ${key}: ${String(pol[key])}`);

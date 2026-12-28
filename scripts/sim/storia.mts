@@ -5,6 +5,7 @@
 // Uso: npx tsx scripts/sim/storia.mts [anni=19] [seme=regnum] [file=rapporto.md]
 import fs from 'node:fs';
 import { newGame } from '../../src/engine/setup';
+import { popAt } from '../../src/engine/population';
 import { runTurn } from '../../src/engine/turn';
 import { checkInvariants } from '../../src/engine/invariants';
 import { formatDate, dateOf } from '../../src/engine/world';
@@ -21,7 +22,7 @@ interface Snap { year: number; treasury: number; debt: number; income: number; n
 const snap = (t: Tag, year: number): Snap => {
   const n = s.nations[t];
   let prov = 0, pop = 0;
-  for (let p = 0; p < map.size; p++) if (s.owner[p] === t && !map.provinces[p].impassable) { prov++; pop += map.provinces[p].pop; }
+  for (let p = 0; p < map.size; p++) if (s.owner[p] === t && !map.provinces[p].impassable) { prov++; pop += popAt(w, p); }
   return { year, treasury: n.treasury, debt: n.debt, income: n.lastBudget?.income ?? 0, net: n.lastBudget?.net ?? 0, men: s.units.filter((u) => u.nation === t).reduce((a, u) => a + u.strength, 0), prov, pop, stab: n.stability };
 };
 const history = new Map<Tag, Snap[]>(majors.map((t) => [t, []]));
