@@ -14,7 +14,7 @@ Quasi tutto è 🔴: si cambiano numeri che muovono l'intera simulazione.
 | ~~Intelligenza (02)~~ fatto (#38, esito sotto) | piano per gruppi con un obiettivo per fronte; guarnigioni; arruolamento a debito. Dopo B4: il Cile manda l'esercito sull'altopiano (Tarma), dove muore senza rifornimenti, e perde la Guerra del Pacifico nel 1881; con il Regno Unito in guerra coloniale pianificano anche i trenta Stati indiani (141 ms a turno contro 106) | nessun fronte sguarnito; Guerra del Pacifico verso il 1883 (l'ancora di Ancón c'è già, `War.resistance`); tempo del turno di nuovo vicino a `main` |
 | Coloniale (00): **regolamento di Berlino fatto** (#43, esito sotto); **restano** guerra coloniale come campagna con un fronte per coppia (passo 4) e la riconquista del Sudan | `scripts/sim/traguardi.mts` su 4 semi: 0 paci senza condizioni (dopo B4: 0-3 per seme), 0 fasi ripetute; Sudan compiuto (dopo B4: mai) |
 | ~~Politica (05)~~ fatto (#41, esito sotto) | frequenza delle crisi per paese: troppe nei Paesi Bassi e in Belgio (legislatura di 2 anni), nessuna in Italia, Spagna (manca il turno) e Russia; Belgio col Congo −2,6 di stabilità (obiettivo meno di −2) | `scripts/sim/governi.mts`: governi per paese vicini a quelli storici (scheda B3, tabella delle misure) |
-| ~~Costruzione e ricerca (04)~~ fatto (#42, esito sotto) | IA che costruisce per valore, patti dell'IA, velocità legata alla massa economica, conoscenze del 1881 per paese; **rimandati** costi e tempi delle opere (dipendono dalle casse, area economia) e `provinceCapacity` (decisione sotto) | `scripts/sim/costruzione.mts` |
+| ~~Costruzione e ricerca (04)~~ fatto (#42, esito sotto) | IA che costruisce per valore, patti dell'IA, velocità legata alla massa economica, conoscenze del 1881 per paese; costi e tempi delle opere rifatti dopo l'economia (ramo `bil/opere`, esito in fondo); `provinceCapacity` resta (decisione sotto) | `scripts/sim/costruzione.mts` |
 
 **Prima di cominciare**: rileggere in `STATO.md` le misure di riferimento e tenerle aggiornate dopo ogni intervento.
 
@@ -221,3 +221,31 @@ minori) sono ordini di grandezza senza una fonte riscontrata; difesa e debiti de
 **Non fatto**: sussidi dell'IA agli alleati (ultima fascia del punto 7); il debito degli Stati Uniti non scende come nella storia (10.700 →
 circa 5000 nel 1893); la Germania non avvia da sola il programma navale del 1898. L'esercito belga continua a morire di fame in Congo
 (succedeva già in `main`): è la campagna coloniale, corte 00, passo 4. **Ora si possono rifare costi e tempi delle opere** (corte 04).
+
+## Esito dei costi e tempi delle opere (ramo `bil/opere`, 28 dicembre 2026)
+
+| cosa | prima | dopo |
+|---|---|---|
+| costo per livello n (M) | ferrovia 5n, porto 7n, fortezza 9n, campi 4n, tessile 7n, chimica 9n, siderurgia 12n, bellica 10n, miniera 6n | 15n, 15n, 20n, 6n, 9n, 11n, 14n, 18n, 10n |
+| durata del livello 1 | 8-15 settimane | 26-78 settimane (ferrovia 39, porto 65, fortezza 78) |
+| cantieri insieme | 1 + uno ogni 10 M a settimana, massimo 6 | 2 + uno ogni 6 M, massimo 16 |
+| chi incassa poco | prezzo pieno | sotto 10 M a settimana paga in proporzione, non meno del 30% (`priceOf`) |
+| IA | pesi tarati sui costi vecchi | pesi di ferrovie, porti, forti, industria bellica e miniere adeguati; chi è ricco riempie i cantieri, gli altri metà |
+| fedeltà comprata nel vassallo | 0,5 punti per milione | 0,25 (i costi sono circa il doppio), sempre al più 20 |
+
+Riferimenti: piano Freycinet 1879 (circa 3 miliardi per 8.800 km di ferrovie, 340.000 franchi al km); forti della Mosa 1888-1892.
+I costi per livello sono una scelta di gioco ancorata a questi ordini di grandezza, non dati riscontrati opera per opera.
+
+**Misure** (`opere.mts`, nuovo, e `bilanci.mts`, seme `regnum`; `main` → ramo):
+
+| indicatore | prima | dopo |
+|---|---|---|
+| livelli di ferrovia, 1881 → 1899 (Europa storica: circa +60% di km) | +46% | +57% |
+| livelli di bonifiche / industria tessile / chimica | 7→508 / 61→431 / 14→279 | 7→132 / 61→200 / 14→96 |
+| industria nel 1899: Russia, Italia, Austria-Ungheria | 65, 68, 82 | circa 50, 53, 66 |
+| spesa in opere delle grandi potenze, quota delle entrate | 2-5% | 2-5% |
+| entrate del mondo nel 1899 | 28.241 M | 27.136 M |
+| Stati con oltre due anni di entrate in cassa | 3 | 5 |
+
+Traguardi coloniali invariati sui semi `regnum` e `a`. La spesa in opere resta bassa rispetto alla storia (la Francia di Freycinet
+arrivò oltre il 10% delle entrate): per alzarla va cambiato come l'IA divide l'avanzo, non il prezzo.

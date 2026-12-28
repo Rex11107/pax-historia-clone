@@ -132,7 +132,7 @@ export function libertyTarget(w: World, x: Subject): { target: number; parts: [s
   if (sponsor > 0) parts.push(['sostegno straniero', Math.round(sponsor)]);
   const trade = (s.trades ?? []).filter((c) => (c.buyer === x.subject && c.seller === x.overlord) || (c.seller === x.subject && c.buyer === x.overlord)).length;
   if (trade) parts.push(['commerci col signore', -trade * 3]);
-  if (x.invested) parts.push(['investimenti del signore', -Math.round(Math.min(20, x.invested * 0.5))]);
+  if (x.invested) parts.push(['investimenti del signore', -Math.round(Math.min(20, x.invested * 0.25))]);
   const garrison = s.units.filter((u) => u.nation === x.overlord && s.owner[u.location] === x.subject).reduce((a, u) => a + u.strength, 0);
   if (garrison) parts.push(['truppe del signore', -Math.round(Math.min(15, garrison / 5000))]);
   const target = clamp(parts.reduce((a, [, v]) => a + v, 0), 0, 100);

@@ -1,12 +1,12 @@
 # Stato del lavoro
 
-Aggiornato al 28 dicembre 2026, dopo la fase C, area economia (`bil/economia`). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
+Aggiornato al 28 dicembre 2026, dopo la i costi e tempi delle opere (`bil/opere`). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.101 (dati politici, nomi delle province, ancoraggi elettorali: #45-#47).
-- **Prossimo**: **fase C — bilanciamento**, **costi e tempi delle opere** (corte 04, Sonnet) o area **coloniale, seconda parte** (campagne e Sudan, Opus), dopo l'unione dell'economia → [`blocchi/C-bilanciamento.md`](blocchi/C-bilanciamento.md). Le alleanze incompatibili (Triplice) restano alla fase D, per scelta del giocatore.
+- **Ultima release**: v0.1.102 (economia: #48).
+- **Prossimo**: **fase C — bilanciamento**, area **coloniale, seconda parte** (campagne e Sudan, Opus), dopo l'unione dei costi delle opere (`bil/opere`) → [`blocchi/C-bilanciamento.md`](blocchi/C-bilanciamento.md). Le alleanze incompatibili (Triplice) restano alla fase D, per scelta del giocatore.
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
 
@@ -19,9 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| economia | `bil/economia` → `main` | fase C, economia: bilanci del 1881, credito, flotta, popolazione | unire |
+| opere | `bil/opere` → `main` | fase C: costi e tempi delle opere | unire |
 
-Le PR #28-#47 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#48 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
@@ -38,7 +38,7 @@ Il piano completo e le sue ragioni sono in [`docs/corti/PIANO.md`](../corti/PIAN
 | B2 — diplomazia coerente | 06 | `fix/b2-diplomazia` | fatto (#35) — [scheda ed esito](blocchi/B2-diplomazia.md) |
 | B3 — politica che conta | 05 | `fix/b3-politica` | fatto (#36) — [scheda ed esito](blocchi/B3-politica.md) |
 | B4 — coloniale, passi 1-3 | 00 | `fix/b4-coloniale` | fatto (#37) — [scheda ed esito](blocchi/B4-coloniale.md) |
-| **C — bilanciamento** | 00-05 | un ramo per area | **in corso**: intelligenza (#38), correzioni piccole (#39), guerra (#40), politica (#41), costruzione e ricerca (#42), coloniale prima parte (#43), economia; restano coloniale seconda parte, costi delle opere, resti di guerra — [scheda](blocchi/C-bilanciamento.md) |
+| **C — bilanciamento** | 00-05 | un ramo per area | **in corso**: intelligenza (#38), correzioni piccole (#39), guerra (#40), politica (#41), costruzione e ricerca (#42), coloniale prima parte (#43), economia (#48), costi delle opere; restano coloniale seconda parte e resti di guerra — [scheda](blocchi/C-bilanciamento.md) |
 | D — sistemi nuovi | varie | un ramo per sistema | da fare — [scheda](blocchi/D-sistemi-nuovi.md) |
 
 ## Misure di riferimento (dopo C, politica)
@@ -49,7 +49,7 @@ Servono a capire se un blocco ha rotto o rallentato qualcosa.
 
 | misura | valore |
 |---|---|
-| test | 204 in 21 file, tutti verdi |
+| test | 205 in 21 file, tutti verdi |
 | determinismo | 260 turni identici |
 | invarianti (`--fasi --caos` compreso) | 0 violazioni |
 | turno medio nel rapporto 1881-1899 | 168 ms contro 159 di `main` sulla stessa macchina (rifornimenti 71, economia 32, piani 17): assedi e guerre coloniali più lunghe. I tempi assoluti dipendono dalla macchina: per un confronto si misura `main` sulla stessa macchina (`docs/piano/README.md`, sezione 7) |
