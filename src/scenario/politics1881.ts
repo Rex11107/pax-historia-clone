@@ -77,6 +77,46 @@ export const LEADER_YEARS: Record<string, [number, number]> = {
   'GER:August Bebel': [1892, 1913], // presidente della SPD dal 1892, morto il 13 agosto 1913
   'GER:Eugen Richter': [1893, 1906], // capo della Freisinnige Volkspartei dal 1893, morto il 10 marzo 1906
 
+  // Europa minore e Impero ottomano (H2): date dalle fonti citate nel commit; dove una fonte non dà la fine
+  // dell'incarico, la voce resta senza anni e vale il ripiego [1881, 1890] di `leaderActive`
+  'AUH:Georg von Schönerer': [1881, 1907], // deputato dal 1873, privato del mandato nel 1888, di nuovo deputato dal 1897 al 1907 (Austria-Forum, AEIOU; Deutsche Biographie)
+  'AUH:Otto Steinwender': [1885, 1918], // deputato al Reichsrat dal 1885 (Wikipedia en), fino al 1918 (parlament.gv.at)
+  'AUH:Gustav Groß': [1897, 1918], // presidente del Deutscher Nationalverband (Wikipedia en); inizio e fine approssimati, non verificati
+  'SPA:Carlos di Borbone': [1868, 1909], // pretendente carlista dal 1868, guida il movimento fino alla morte nel 1909 (Britannica, Carlism)
+  'SPA:Emilio Castelar': [1881, 1899], // repubblicano, morto il 25 maggio 1899 (Wikipedia)
+  'BEL:Walthère Frère-Orban': [1881, 1896], // leader liberale fino alla morte il 2 gennaio 1896 (Wikipedia); perde il seggio nel 1894
+  'BEL:Paul Janson': [1887, 1913], // ala progressista dei liberali, presidente del Partito progressista dal 1887 (Wikipedia, Progressive Party; KAOW); morto nel 1913
+  'NED:Jan Heemskerk': [1883, 1897], // presidente del Consiglio 1883-1888, morto il 9 ottobre 1897 (Wikipedia, parlement.com)
+  'NED:Abraham Kuyper': [1879, 1920], // fondatore e guida dell'Anti-Revolutionaire Partij dal 1879 alla morte nel 1920 (Wikipedia)
+  'NED:Herman Schaepman': [1880, 1903], // capo dei cattolici alla Camera dal 1880, morto il 21 gennaio 1903 (Britannica)
+  'SWE:Arvid Posse': [1880, 1883], // primo ministro dal 19 aprile 1880 al 13 giugno 1883 (Wikipedia en, government.se); morto nel 1901, ma dal 1883 non guida più il governo
+  'SWE:Louis De Geer': [1876, 1896], // primo ministro 1876-1880, morto il 24 settembre 1896 (Wikipedia)
+  'SWE:Erik Gustaf Boström': [1891, 1907], // primo ministro 1891-1900 (government.se); partito Lantmanna (infobox di Wikipedia en); morto il 21 febbraio 1907
+  'SWE:Adolf Hedin': [1881, 1905], // liberale, deputato dell'Andra kammaren quasi senza interruzioni dal 1870 alla morte (Wikipedia sv, Svenskt biografiskt lexikon); senza un partito liberale organizzato prima del 1900
+  'DEN:Jacob Estrup': [1875, 1913], // capo di Højre, premier fino al 1894 e poi ancora influente; morto nel 1913 (Britannica, Wikiwand)
+  'GRE:Epameinondas Deligiorgis': [1875, 1879], // morto il 14 maggio 1879 (Wikipedia): nel 1881 non può guidare il partito
+  'GRE:Theodoros Deligiannis': [1879, 1900], // successore alla guida del partito nazionale; anni approssimati, presente alla Camera nel 1899
+  'GRE:Charilaos Trikoupis': [1875, 1896], // capo del Partito nuovo, morto il 30 marzo 1896 a Cannes (Wikipedia)
+  'ROM:Ion C. Brătianu': [1875, 1891], // presidente del Partito nazionale liberale dal 1875, morto nel 1891 (Wikipedia, famiglia Brătianu)
+  'ROM:Lascăr Catargiu': [1881, 1899], // conservatore, morto a Bucarest nel 1899 (Wikipedia)
+  'SER:Nikola Pašić': [1881, 1926], // fondatore e capo del Partito radicale dal 1881, fino alla morte nel 1926 (Britannica, Encyclopedia.com)
+  'BUL:Petko Karavelov': [1879, 1903], // capo dei liberali karavelisti, morto il 24 gennaio 1903 (Wikipedia)
+  'BUL:Dragan Cankov': [1879, 1911], // Dragan Tsankov: fondatore dei liberali, poi capo del Partito liberale progressista dal 1884, morto nel 1911 (Wikipedia)
+  'BUL:Konstantin Stoilov': [1881, 1901], // conservatore, poi del Partito popolare, morto nel 1901 (Wikipedia)
+  'EGY:Riyad Pascià': [1879, 1894], // primo ministro 1879-1881, 1888-1891, 1893-1894: l'ultimo incarico finisce il 16 aprile 1894 (Wikipedia); morto nel 1911
+  'GER:Franz von Ballestrem': [1891, 1907], // succede a Windthorst alla guida del Zentrum (fonte: voce di Windthorst); presidente del Reichstag 1898-1907
+  'GER:Ernst Bassermann': [1898, 1917], // capo del gruppo nazionalliberale al Reichstag dal 1898, morto il 24 luglio 1917 (Britannica)
+  'AUH:Kasimir Felix Badeni': [1895, 1909], // primo ministro dell'Anello dal 1895 al 1897, morto il 9 luglio 1909 (Wikipedia, Britannica). La fine della guida è approssimata
+  'GBR:John Redmond': [1891, 1918], // guida la fazione parnellita dal 1891 e il partito unito dal 1900, fino alla morte (Britannica, ADB)
+  'ITA:Felice Cavallotti': [1886, 1898], // capo dell'estrema dal 1886, ucciso in duello il 6 marzo 1898 (Britannica, Wikipedia)
+  'ITA:Ettore Sacchi': [1898, 1924], // guida l'estrema radicale dopo Cavallotti (Wikipedia en; Comune di Cremona)
+  'TUR:Ahmed Rıza': [1897, 1908], // leader del Comitato Unione e Progresso dal 1897 al 1908 (infobox di Wikipedia en, «Committee of Union and Progress»); esule a Parigi
+
+  // Tunisia: primi ministri del bey (Wikipedia, «List of prime ministers of Tunisia»)
+  'TUN:Mustafa ibn Ismail': [1878, 1881], // in carica dal 24 agosto 1878 al 12 settembre 1881
+  'TUN:Mohammed Khaznadar': [1881, 1882], // dal 12 settembre 1881 all'ottobre 1882
+  'TUN:Mohammed Aziz Bouattour': [1882, 1907],
+
   // Stati Uniti: anni della candidatura o della presidenza (Biographical Directory of the U.S. Congress; presidenze)
   'USA:James A. Garfield': [1881, 1881], // presidente dal 4 marzo, ucciso il 19 settembre 1881
   'USA:Chester A. Arthur': [1881, 1884], // presidente fino al 4 marzo 1885, non ricandidato
@@ -130,7 +170,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     parties: [
       p('sinistra', 'Sinistra storica', 'liberale', -0.5, ['Benedetto Cairoli', 'Agostino Depretis', 'Francesco Crispi', 'Giovanni Giolitti'], 60),
       p('destra', 'Destra storica', 'conservatore', 1, ['Marco Minghetti', 'Quintino Sella', 'Antonio di Rudinì', 'Luigi Pelloux'], 36),
-      p('estrema', 'Estrema sinistra', 'radicale', -2, ['Agostino Bertani', 'Felice Cavallotti'], 4),
+      p('estrema', 'Estrema sinistra', 'radicale', -2, ['Agostino Bertani', 'Felice Cavallotti', 'Ettore Sacchi'], 4),
     ],
     gov: ['sinistra'], head: 'Benedetto Cairoli',
   },
@@ -148,7 +188,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     parties: [
       p('liberali', 'Liberali', 'liberale', -0.5, ['William Gladstone', 'Lord Rosebery', 'Lord Hartington'], 54),
       p('conservatori', 'Conservatori', 'conservatore', 1, ['Lord Salisbury', 'Sir Stafford Northcote', 'Arthur Balfour'], 36),
-      p('homerule', 'Home Rule irlandese', 'minoranze', -1, ['Charles Stewart Parnell'], 10),
+      p('homerule', 'Home Rule irlandese', 'minoranze', -1, ['Charles Stewart Parnell', 'John Redmond'], 10),
     ],
     gov: ['liberali'], head: 'William Gladstone',
   },
@@ -156,8 +196,8 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     regime: 'constitutional', crown: true, fixedHead: true, election: [1881, 10, 27], term: 3,
     parties: [
       p('conservatori', 'Conservatori', 'conservatore', 1.5, ['Otto von Helldorff', 'Otto von Manteuffel'], 29),
-      p('nazionalliberali', 'Nazionalliberali', 'liberale', 0.3, ['Rudolf von Bennigsen'], 25),
-      p('zentrum', 'Zentrum cattolico', 'clericale', 0.8, ['Ludwig Windthorst'], 24),
+      p('nazionalliberali', 'Nazionalliberali', 'liberale', 0.3, ['Rudolf von Bennigsen', 'Ernst Bassermann'], 25),
+      p('zentrum', 'Zentrum cattolico', 'clericale', 0.8, ['Ludwig Windthorst', 'Franz von Ballestrem'], 24),
       p('progressisti', 'Liberali progressisti', 'radicale', -1, ['Eugen Richter'], 7),
       p('spd', 'Socialdemocratici', 'socialista', -2, ['August Bebel'], 2),
       p('minoranze', 'Polacchi, alsaziani, guelfi', 'minoranze', 0, ['deputati delle minoranze'], 13),
@@ -167,16 +207,16 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   AUH: {
     regime: 'constitutional', crown: true, fixedHead: false, election: [1885, 6, 1], term: 6,
     parties: [
-      p('anello', 'Anello di ferro (conservatori, cechi, polacchi)', 'conservatore', 1, ['Eduard Taaffe'], 50),
-      p('liberali', 'Liberali tedeschi', 'liberale', -0.5, ['Eduard Herbst'], 38),
-      p('quarantottini', 'Indipendentisti magiari', 'nazionalista', -1, ['Lajos Mocsáry'], 12),
+      p('anello', 'Anello di ferro (conservatori, cechi, polacchi)', 'conservatore', 1, ['Eduard Taaffe', 'Kasimir Felix Badeni'], 50),
+      p('liberali', 'Liberali tedeschi', 'liberale', -0.5, ['Eduard Herbst', 'Gustav Groß'], 38),
+      p('tedeschi', 'Nazionalisti tedeschi', 'nazionalista', -1, ['Georg von Schönerer', 'Otto Steinwender'], 12),
     ],
     gov: ['anello'], head: 'Eduard Taaffe',
   },
   RUS: {
     regime: 'autocracy', crown: true,
     parties: [
-      p('riformisti', 'Riformisti', 'riformista', -0.5, ['Michail Loris-Melikov'], 45),
+      p('riformisti', 'Riformisti', 'riformista', -0.5, ['Michail Loris-Melikov', 'Sergej Vitte'], 45),
       p('reazionari', 'Reazionari', 'reazionario', 2, ['Dmitrij Tolstoj', 'Ivan Durnovo', 'Ivan Goremykin', 'Konstantin Pobedonoscev'], 35),
       p('panslavisti', 'Panslavisti', 'panslavista', 1, ['Nikolaj Ignat\'ev'], 20),
     ],
@@ -187,7 +227,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     parties: [
       p('palazzo', 'Uomini del Palazzo', 'corte', 1, ['Küçük Said Pascià', 'Kâmil Pascià'], 55),
       p('ulema', 'Ulema e conservatori religiosi', 'tradizionalista', 2, ['lo Şeyhülislam'], 25),
-      p('costituzionalisti', 'Costituzionalisti', 'riformista', -1, ['Midhat Pascià'], 20),
+      p('costituzionalisti', 'Costituzionalisti', 'riformista', -1, ['Midhat Pascià', 'Ahmed Rıza'], 20),
     ],
     gov: ['palazzo'], head: 'Küçük Said Pascià',
   },
@@ -197,7 +237,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
       p('conservatori', 'Conservatori', 'conservatore', 1, ['Antonio Cánovas del Castillo', 'Francisco Silvela'], 75),
       p('fusionisti', 'Liberali fusionisti', 'liberale', -0.5, ['Práxedes Mateo Sagasta'], 15),
       p('repubblicani', 'Repubblicani', 'radicale', -2, ['Emilio Castelar'], 6),
-      p('carlisti', 'Carlisti', 'tradizionalista', 2, ['Cándido Nocedal'], 4),
+      p('carlisti', 'Carlisti', 'tradizionalista', 2, ['Cándido Nocedal', 'Carlos di Borbone'], 4),
     ],
     gov: ['conservatori'], head: 'Antonio Cánovas del Castillo',
   },
@@ -213,7 +253,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   BEL: {
     regime: 'parliamentary', crown: true, election: [1882, 6, 13], term: 2, halfRenewal: true, crisisScale: 0.3,
     parties: [
-      p('liberali', 'Liberali', 'liberale', -0.5, ['Walthère Frère-Orban'], 55),
+      p('liberali', 'Liberali', 'liberale', -0.5, ['Walthère Frère-Orban', 'Paul Janson'], 55),
       p('cattolici', 'Cattolici', 'clericale', 1, ['Jules Malou', 'Auguste Beernaert', 'Jules de Burlet', 'Paul de Smet de Naeyer'], 45),
     ],
     gov: ['liberali'], head: 'Walthère Frère-Orban',
@@ -224,7 +264,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
       p('liberali', 'Liberali', 'liberale', -0.5, ['Theodoor van Lynden van Sandenburg', 'Jan Kappeyne van de Coppello', 'Gijsbert van Tienhoven', 'Joan Röell', 'Nicolaas Pierson'], 55),
       p('cattolici', 'Cattolici', 'clericale', 1, ['Herman Schaepman'], 20),
       p('antirivoluzionari', 'Antirivoluzionari', 'clericale', 1.5, ['Aeneas Mackay', 'Abraham Kuyper'], 15),
-      p('conservatori', 'Conservatori', 'conservatore', 1.2, ['Johan Heemskerk'], 10),
+      p('conservatori', 'Conservatori', 'conservatore', 1.2, ['Jan Heemskerk'], 10),
     ],
     gov: ['liberali'], head: 'Theodoor van Lynden van Sandenburg',
   },
@@ -240,9 +280,9 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   SWE: {
     regime: 'constitutional', crown: true, election: [1881, 9, 1], term: 3,
     parties: [
-      p('lantmanna', 'Partito agrario (Lantmanna)', 'agrario', 0.8, ['Arvid Posse'], 55),
+      p('lantmanna', 'Partito agrario (Lantmanna)', 'agrario', 0.8, ['Arvid Posse', 'Erik Gustaf Boström'], 55),
       p('ministeriali', 'Ministeriali', 'conservatore', 1.2, ['Louis De Geer'], 35),
-      p('venstre', 'Venstre norvegese', 'liberale', -1, ['Johan Sverdrup'], 10),
+      p('liberali', 'Liberali', 'liberale', -1, ['Adolf Hedin'], 10),
     ],
     gov: ['lantmanna'], head: 'Arvid Posse',
   },
@@ -260,7 +300,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
     parties: [
       p('koumoundouros', 'Partito di Koumoundouros', 'nazionalista', -0.3, ['Alexandros Koumoundouros'], 50),
       p('trikoupis', 'Nuovo partito (modernizzatori)', 'liberale', 0.5, ['Charilaos Trikoupis'], 40),
-      p('deligiorgis', 'Partito di Deligiorgis', 'conservatore', 1, ['Epameinondas Deligiorgis'], 10),
+      p('deligiorgis', 'Partito di Deligiorgis', 'conservatore', 1, ['Epameinondas Deligiorgis', 'Theodoros Deligiannis'], 10),
     ],
     gov: ['koumoundouros'], head: 'Alexandros Koumoundouros',
   },
@@ -301,7 +341,7 @@ export const POLITICS: Record<Tag, PoliticsSeed> = {
   TUN: {
     regime: 'autocracy', crown: true,
     parties: [
-      p('corte', 'Corte del bey', 'corte', 1, ['Mustafa ibn Ismail'], 60),
+      p('corte', 'Corte del bey', 'corte', 1, ['Mustafa ibn Ismail', 'Mohammed Khaznadar', 'Mohammed Aziz Bouattour'], 60),
       p('riformisti', 'Riformisti', 'riformista', -0.5, ['eredi di Khayr al-Din'], 20),
       p('notabili', 'Notabili tradizionalisti', 'tradizionalista', 1.5, ['notabili di Tunisi'], 20),
     ],
