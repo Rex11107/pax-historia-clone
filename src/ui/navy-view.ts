@@ -193,9 +193,10 @@ export class NavyView {
       h('div', { class: 'seg' }, ...(Object.keys(N.SHIP_CLASSES) as N.ShipClass[]).map((k) => h('button', { class: k === this.cls ? 'on' : '', onclick: () => { this.cls = k; this.host.rerender(); } }, N.SHIP_CLASSES[k].label))),
       h('ul', { class: 'list plain' }, ...c.hulls.map((u, i) => {
         const err = N.buildRefusalShip(w, me, this.cls, i + 1);
-        const why = u.tech && !knows(w, me, u.tech) ? `serve la ricerca «${tech(u.tech)!.name}» (${tech(u.tech)!.year})` : err;
+        const abroad = N.fromAbroad(w, me, this.cls, i + 1);
+        const why = abroad ? err ?? 'in un cantiere inglese, +10%' : u.tech && !knows(w, me, u.tech) ? `serve la ricerca «${tech(u.tech)!.name}» (${tech(u.tech)!.year})` : err;
         return h('li', null, h('div', { class: 'row' }, h('b', null, `${c.ships} ${u.name}`), h('button', { class: 'link', disabled: !!err, onclick: () => this.act(N.buildShip(w, me, this.cls, i + 1), `Ordinate: ${c.ships} ${u.name}.`) }, 'Ordina')),
-          h('div', { class: 'sub' }, `Serie ${i + 1} · ${u.price} M, ${years(u.weeks)} · forza ${n1(u.power)}, mantenimento ${n1(u.upkeep)}, ${u.knots} nodi${why ? ` · ${why}` : ''}`));
+          h('div', { class: 'sub' }, `Serie ${i + 1} · ${abroad ? n1(u.price * 1.1) : u.price} M, ${years(u.weeks)} · forza ${n1(u.power)}, mantenimento ${n1(u.upkeep)}, ${u.knots} nodi${why ? ` · ${why}` : ''}`));
       })),
       h('p', { class: 'muted' }, 'Una divisione resta della sua serie per sempre: in porto riceve gli aggiornamenti della sua epoca o cambia mestiere.'));
   }

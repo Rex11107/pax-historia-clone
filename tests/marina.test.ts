@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/setup';
-import { budget, fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
+import { budget, fleetCost, navyBudget, setPolicy, weeklyEconomy } from '../src/engine/economy';
 import * as N from '../src/engine/navy';
 import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
 import { laea } from '../src/engine/map';
@@ -10,7 +10,7 @@ import { updateSeaTrade } from '../src/engine/sea-trade';
 import { planPath } from '../src/engine/orders';
 import { migrate, SAVE_VERSION } from '../src/engine/migrate';
 import { knows, research } from '../src/engine/research';
-import { FLEETS_1881, REFITS, SHIP_CLASSES } from '../src/scenario/navy1881';
+import { FLEETS_1881, PROGRAMS, REFITS, SHIP_CLASSES } from '../src/scenario/navy1881';
 import { TECHS } from '../src/scenario/research1881';
 import type { MapData } from '../src/engine/types';
 
@@ -270,4 +270,55 @@ it('un salvataggio della versione 6 riceve flotte e conoscenze navali di partenz
   expect(new Set(state.research!.known.ITA)).toEqual(new Set(research(w).known.ITA));
   expect(state.research!.start).toEqual(research(w).start);
   expect(knows({ ...w, state }, 'ITA', 'corazze_composte')).toBe(true);
+});
+
+describe('programmi navali storici', () => {
+  const at = (w: ReturnType<typeof newGame>, year: number) => { w.state.day = Math.round((Date.UTC(year, 0, 2) - Date.UTC(1881, 0, 1)) / 864e5); };
+
+  it('le voci sono in ordine di data e non chiedono più dreadnought che corazzate', () => {
+    for (const [tag, list] of Object.entries(PROGRAMS)) {
+      expect(list[0].da, tag).toBe(1881);
+      list.forEach((x, i) => { if (i) expect(x.da, tag).toBeGreaterThan(list[i - 1].da); expect(x.mod + x.dn, tag).toBeLessThanOrEqual(x.bb); expect(x.dn, tag).toBeLessThanOrEqual(x.bb); });
+    }
+  });
+
+  it('il Giappone del 1895 ordina in Inghilterra ciò che non sa progettare, col 10% in più', () => {
+    const w = newGame(MAP, 'JAP', 'estero');
+    at(w, 1895);
+    learn(w, 'GBR', 'policalibro');
+    expect(knows(w, 'JAP', 'policalibro')).toBe(false);
+    expect(N.fromAbroad(w, 'JAP', 'corazzata', 3)).toBe(true);
+    expect(N.buildShip(w, 'JAP', 'corazzata', 3)).toBeNull();
+    expect(N.navyOf(w, 'JAP').yard[0].price).toBeCloseTo(SHIP_CLASSES.corazzata.hulls[2].price * 1.1, 5);
+    // chi non ha un programma con cantieri esteri la ricerca la deve avere
+    expect(N.fromAbroad(w, 'SPA', 'corazzata', 3)).toBe(false);
+    w.state.wars.push({ id: 'x', attackers: ['GBR'], defenders: ['JAP'] } as never);
+    expect(N.fromAbroad(w, 'JAP', 'corazzata', 3)).toBe(false);
+  });
+
+  it('l\'IA non supera il programma e radia le corazzate in più; il giocatore no', () => {
+    const w = newGame(MAP, 'SMR', 'tetto');
+    w.state.wars = [];
+    const count = () => N.shipsOf(w, 'FRA').filter((x) => x.cls === 'corazzata').length;
+    at(w, 1900);
+    const before = count();
+    for (let i = 0; i < 20; i++) N.admiralty(w, 'FRA', 0);
+    expect(before).toBeGreaterThan(9);
+    expect(count()).toBe(9);
+    const p = newGame(MAP, 'FRA', 'tetto');
+    p.state.wars = [];
+    at(p, 1900);
+    for (let i = 0; i < 20; i++) N.admiralty(p, 'FRA', 0);
+    expect(N.shipsOf(p, 'FRA').filter((x) => x.cls === 'corazzata').length).toBe(before);
+  });
+
+  it('le leggi navali tedesche aggiungono denaro agli scali solo se la Germania è dell\'IA', () => {
+    const build = (player: string) => {
+      const w = newGame(MAP, player, 'legge');
+      at(w, 1900);
+      w.state.nations.GER.lastBudget = { income: 60 } as never;
+      return navyBudget(w, 'GER').build;
+    };
+    expect(build('SMR') - build('GER')).toBeCloseTo(0.05 * 60, 5);
+  });
 });
