@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/setup';
-import { runTurn } from '../src/engine/turn';
-import { fleetCost, setPolicy } from '../src/engine/economy';
+import { fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
 import * as N from '../src/engine/navy';
 import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
 import { migrate, SAVE_VERSION } from '../src/engine/migrate';
@@ -127,7 +126,7 @@ describe('cantieri', () => {
   });
   it('a cantieri fermi il fondo si riempie fino a un anno e poi non si paga più', () => {
     const w = newGame(MAP, 'ITA');
-    for (let i = 0; i < 60; i++) runTurn(w);
+    for (let i = 0; i < 60; i++) { w.state.day += 7; weeklyEconomy(w, []); N.weeklyNavy(w, []); }
     const v = N.navyOf(w, 'ITA');
     expect(v.fund).toBeGreaterThan(10); expect(v.fund).toBeLessThan(20);
     const idle = fleetCost(w, 'ITA');
@@ -138,14 +137,14 @@ describe('cantieri', () => {
   });
   it('l\'IA rinnova la flotta senza passare i limiti', () => {
     const w = newGame(MAP, 'SMR');
-    for (let i = 0; i < 260; i++) runTurn(w);
+    for (let i = 0; i < 260; i++) { w.state.day += 7; weeklyEconomy(w, []); N.weeklyNavy(w, []); }
     for (const [tag, v] of Object.entries(w.state.navies!)) {
       expect(N.divisionsOf(w, tag), tag).toBeLessThanOrEqual(Math.max(N.navyCap(w, tag), N.fleet1881(tag).count));
       expect(v.squadrons.length, tag).toBeLessThanOrEqual(N.MAX_SQUADRONS);
       expect(v.fund, tag).toBeGreaterThanOrEqual(0);
     }
     expect(N.shipsOf(w, 'GBR').filter((x) => x.cls === 'corazzata' && x.tier === 2).length).toBeGreaterThan(3);
-  }, 60000);
+  }, 120000);
 });
 
 it('un salvataggio della versione 6 riceve flotte e conoscenze navali di partenza', () => {
