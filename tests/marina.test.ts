@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/setup';
-import { fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
+import { budget, fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
 import * as N from '../src/engine/navy';
 import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
 import { laea } from '../src/engine/map';
 import { seaStatus, straitClosed, updateBlocks, weeklyNavalWar } from '../src/engine/naval-war';
+import { updateSeaTrade } from '../src/engine/sea-trade';
 import { planPath } from '../src/engine/orders';
 import { migrate, SAVE_VERSION } from '../src/engine/migrate';
 import { knows, research } from '../src/engine/research';
@@ -206,6 +207,45 @@ describe('guerra per mare', () => {
     expect(battle).toMatch(/nel Mar Tirreno/);
     expect(N.fleetPower(w, 'ITA') + N.fleetPower(w, 'FRA')).toBeLessThan(p0 * 0.95);
     expect([it.mission, fr.mission]).toContain('porto');
+  });
+  it('il blocco toglie entrate e ferma i contratti per mare, non quelli per terra', () => {
+    const w = newGame(MAP, 'SMR');
+    war(w, 'GBR', 'JAP');
+    const deal = (seller: string, buyer: string) => ({ id: seller + buyer, seller, buyer, res: 'carbone' as const, qty: 1, price: 1, startDay: 0 });
+    w.state.trades = [deal('GBR', 'USA'), deal('USA', 'JAP')];
+    const all = SEAS.map((x) => x.id);
+    w.state.seaBlocks = { JAP: all };
+    updateSeaTrade(w);
+    expect(w.state.seaTrade!.JAP.blockade).toBe(1);
+    expect(w.state.trades.map((c) => !!c.suspended)).toEqual([false, true]);
+    const b = budget(w, 'JAP');
+    expect(b.sea).toBeCloseTo(-b.income * 0.2, 1);
+    expect(b.trade).toBe(0);
+    // la Francia bloccata commercia ancora col Belgio, che confina
+    war(w, 'GBR', 'FRA');
+    w.state.trades = [deal('BEL', 'FRA'), deal('USA', 'FRA')];
+    w.state.seaBlocks = { FRA: all };
+    updateSeaTrade(w);
+    expect(w.state.trades.map((c) => !!c.suspended)).toEqual([false, true]);
+    w.state.wars = []; delete w.state.seaBlocks;
+    updateSeaTrade(w);
+    expect(w.state.seaTrade).toBeUndefined();
+    expect(w.state.trades.some((c) => c.suspended)).toBe(false);
+  });
+  it('i corsari colpiscono i traffici e portano bottino, le scorte li frenano', () => {
+    const w = newGame(MAP, 'SMR');
+    w.state.nations.GBR.lastBudget = budget(w, 'GBR');
+    war(w, 'FRA', 'GBR');
+    for (const q of [...N.navyOf(w, 'GBR').squadrons, ...N.navyOf(w, 'FRA').squadrons]) q.mission = 'porto';
+    const q = N.navyOf(w, 'FRA').squadrons.find((x) => x.sea === 'cina_sud')!;
+    Object.assign(q, { sea: 'manica', mission: 'corsa' });
+    updateSeaTrade(w);
+    const raid = w.state.seaTrade!.GBR.raid;
+    expect(raid).toBeGreaterThan(0.02);
+    expect(w.state.seaTrade!.FRA.prizes).toBeGreaterThan(0);
+    N.navyOf(w, 'GBR').squadrons.find((x) => x.name === 'Channel Squadron')!.mission = 'scorta';
+    updateSeaTrade(w);
+    expect(w.state.seaTrade!.GBR.raid).toBeLessThan(raid / 2);
   });
   it('contro chi non ha una flotta i mari restano aperti e le squadre dove sono', () => {
     const w = newGame(MAP, 'SMR');

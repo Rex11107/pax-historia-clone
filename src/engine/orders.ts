@@ -73,6 +73,8 @@ function seaPlan(w: World, u: Unit, target: number, attack: boolean): { path: nu
   // la rotta da disegnare (e per la posizione della nave durante il viaggio)
   const route = hasSea(w) ? seaRoute(w, u.nation, best.e, best.l) : null;
   const pts = route ? seaLine(w, best.e, best.l, route.zones) : undefined;
+  // gli Stati maggiori dell'IA non imbarcano truppe su una rotta dove il nemico può colpirle; il giocatore rischia, se vuole
+  if (route && u.nation !== s.player && s.navies && riskySeas(w, u, seasAlong(w, route.zones)).length) return null;
   const via = route ? seaPassages(w, route.zones) : [];
   return { path: [...a.path, best.l, ...b.path], days: Math.round(best.days * 10) / 10, sea: { from: best.e, to: best.l, days: best.sea, ...(pts ? { pts } : {}), ...(via.length ? { via } : {}), ...(route ? { seas: seasAlong(w, route.zones) } : {}) } };
 }

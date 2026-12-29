@@ -1,3 +1,4 @@
+import { BLOCKADE_STABILITY, BLOCKADE_WEARINESS, seaTradeIncome, seaTradeOf } from './sea-trade';
 import { reparationsOf } from './peace';
 import { colonialWeight, ethnicStability } from './ethnic';
 import { researchCost, techEffects } from './research';
@@ -159,7 +160,8 @@ export function budget(w: World, tag: Tag, idx?: ProvinceIndex): Budget {
   const tribute = tributeOf(w, tag);
   const repar = reparationsOf(w, tag);
   const colonies = colonyIncome(w, tag);
-  return { income: r(income), resources: r(res.income), trade: r(tradeNet), tribute: r(tribute), reparations: r(repar), colonies: r(colonies), works: r(works), upkeep: r(upkeep), fleet: r(fleet), administration: r(administration), civil: r(civil), maintenance: r(maintenance), research: r(researchSpend), interest: r(interest), infrastructure: r(infrastructure), net: r(income + tradeNet + tribute + repar + colonies - upkeep - fleet - administration - civil - maintenance - researchSpend - interest - infrastructure), manpowerGain };
+  const atSea = seaTradeIncome(w, tag, income);
+  return { income: r(income), resources: r(res.income), trade: r(tradeNet), tribute: r(tribute), reparations: r(repar), ...(atSea ? { sea: r(atSea) } : {}), colonies: r(colonies), works: r(works), upkeep: r(upkeep), fleet: r(fleet), administration: r(administration), civil: r(civil), maintenance: r(maintenance), research: r(researchSpend), interest: r(interest), infrastructure: r(infrastructure), net: r(income + tradeNet + tribute + repar + colonies + atSea - upkeep - fleet - administration - civil - maintenance - researchSpend - interest - infrastructure), manpowerGain };
 }
 
 /**
@@ -186,7 +188,7 @@ export const fleetCost = (w: World, tag: Tag): number => { const b = navyBudget(
 export function stabilityTarget(w: World, tag: Tag, own?: number[]): number {
   const n = w.state.nations[tag];
   const pol = n.policies;
-  return clamp(w.profiles[tag].cohesion * 0.6 + 30 + POLICY_EFFECTS.tax[pol.tax].stability + POLICY_EFFECTS.mobilization[pol.mobilization].stability + POLICY_EFFECTS.press[pol.press].stability + govEffects(w, tag).stability + ethnicStability(w, tag, own) - n.warExhaustion * 0.4 + (controlOf(w, tag) ? CONTROL_STABILITY : 0), 0, 100);
+  return clamp(w.profiles[tag].cohesion * 0.6 + 30 + POLICY_EFFECTS.tax[pol.tax].stability + POLICY_EFFECTS.mobilization[pol.mobilization].stability + POLICY_EFFECTS.press[pol.press].stability + govEffects(w, tag).stability + ethnicStability(w, tag, own) - n.warExhaustion * 0.4 - (seaTradeOf(w, tag)?.blockade ?? 0) * BLOCKADE_STABILITY + (controlOf(w, tag) ? CONTROL_STABILITY : 0), 0, 100);
 }
 
 /** Aggiornamento economico settimanale (fine turno). */
@@ -214,7 +216,7 @@ export function weeklyEconomy(w: World, sink: GameEvent[]) {
     let pop = 0;
     for (const i of idx.owned.get(tag) ?? []) pop += popAt(w, i) * colonialWeight(w, tag, i);
     pop ||= 1;
-    if (warsOf(s, tag).length) n.warExhaustion = clamp(n.warExhaustion + (n.turnLosses / (pop / 1e6)) * 0.01 * POLICY_EFFECTS.press[n.policies.press].exhaustion * govEffects(w, tag).exhaustion * (1.3 - pr.cohesion / 100) + baseWeariness(w, tag), 0, 100);
+    if (warsOf(s, tag).length) n.warExhaustion = clamp(n.warExhaustion + (n.turnLosses / (pop / 1e6)) * 0.01 * POLICY_EFFECTS.press[n.policies.press].exhaustion * govEffects(w, tag).exhaustion * (1.3 - pr.cohesion / 100) + baseWeariness(w, tag) + (seaTradeOf(w, tag)?.blockade ?? 0) * BLOCKADE_WEARINESS, 0, 100);
     else n.warExhaustion = clamp(n.warExhaustion - 1.5, 0, 100);
     n.turnLosses = 0;
     const target = stabilityTarget(w, tag, idx.owned.get(tag) ?? []);

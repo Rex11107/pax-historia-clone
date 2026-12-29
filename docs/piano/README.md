@@ -40,7 +40,9 @@ toccano file diversi.
 **Lavoro e consegna**
 - Si scrive in italiano: interfaccia, commenti, testi, messaggi di commit, descrizioni delle PR.
 - Mai su `main`. Un ramo per blocco (il nome è nella scheda), una PR per blocco verso `main`.
-- La PR la unisce il giocatore. **Con più PR aperte a catena**: unire la più bassa, poi cambiare la base della
+- Le PR le unisce chi lavora al blocco (autorizzazione del giocatore, 29 dicembre 2026), solo se sono sue, col controllo verde
+  e senza conflitti, nell'ordine giusto; poi dice al giocatore che cosa è cambiato e la versione. Restano al giocatore quelle con
+  una scelta di gioco aperta o che possono rovinare i salvataggi. **Con più PR aperte a catena**: unire la più bassa, poi cambiare la base della
   successiva su `main` *prima* di unirla. (Il 17 novembre 2026 la #29 è finita nel ramo della #28 già unito e A1-A2
   sono rimasti fuori da `main`: lo ha recuperato la #31.)
 - Autore dei commit: `Rex11107` (`git -c user.name="Rex11107" -c user.email="<email del giocatore>" commit`).
