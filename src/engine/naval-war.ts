@@ -7,8 +7,9 @@
 //  - Due squadre nemiche nello stesso mare possono incontrarsi. Il danno toglie navi pronte (`Ship.ready`); una divisione
 //    ridotta sotto un quarto è perduta. Chi ha la peggio si ritira nella base più vicina.
 // Contro chi non ha una flotta non cambia nulla: le campagne coloniali restano come prima.
+import { exposure, updateSeaTrade } from './sea-trade';
 import type { Mission } from '../scenario/navy1881';
-import { bases, fleetPower, inRange, isCoastal, MISSIONS, navyOf, orderRefusal, orderSquadron, seaPowers, shipName, shipPower, squadronPower, voyage, type Ship, type Squadron } from './navy';
+import { bases, fleetPower, inRange, isCoastal, MISSIONS, moveShips, navyOf, orderRefusal, orderSquadron, seaPowers, shipName, shipPower, squadronPower, voyage, type Ship, type Squadron } from './navy';
 import { seaIndex, seaIn, seaName, seaNeighbors, SEAS, seasOf } from './seas';
 import type { GameEvent, Tag, Unit } from './types';
 import { atWar, clamp, emit, enemiesOf, rand, sameSide, warsOf, type World } from './world';
@@ -195,6 +196,15 @@ function admirals(w: World) {
       continue;
     }
     const base = bases(w, tag);
+    const total = fleetPower(w, tag), enemy = foes.reduce((a, t) => a + fleetPower(w, t), 0);
+    // la flotta più debole non va a cercare il nemico a casa sua
+    const bold = total >= enemy * 0.9;
+    // chi non può battersi stacca gli incrociatori dalla squadra e ne fa una divisione di corsari (la «guerre de course»)
+    const raider = (q: Squadron) => q.ships.every((x) => x.cls === 'incrociatore' || x.cls === 'cannoniera');
+    if (!bold && !v.squadrons.some(raider)) {
+      const from = v.squadrons.find((q) => !q.move && q.ships.filter((x) => x.cls === 'incrociatore' && !refit.has(x.id)).length >= 1 && q.ships.length >= 3);
+      if (from) moveShips(w, tag, from.ships.filter((x) => x.cls === 'incrociatore' && !refit.has(x.id)).map((x) => x.id), null, 'Divisione incrociatori');
+    }
     const free = v.squadrons.filter((q) => !q.move && !q.ships.some((x) => refit.has(x.id)));
     // malconce o senza carbone: in porto
     for (const q of free) if (usable(q) < 0.55 || (!base.has(q.sea) && !inRange(w, tag, q.sea, base) && usable(q) < 0.8)) { q.station ??= { sea: q.sea, mission: q.mission }; withdraw(w, tag, q); }
@@ -206,13 +216,25 @@ function admirals(w: World) {
     for (const t of foes) { const cap = s.nations[t].capital; for (const x of seasOf(w, cap)) add(x, 3); for (const q of navyOf(w, t).squadrons) add(q.sea, 1); }
     for (const x of seasOf(w, s.nations[tag].capital)) add(x, 2);
     for (const x of base) if (!value.has(x)) add(x, 0.5);
-    const total = fleetPower(w, tag), enemy = foes.reduce((a, t) => a + fleetPower(w, t), 0);
-    // la flotta più debole non va a cercare il nemico a casa sua
-    const bold = total >= enemy * 0.9;
     const left = new Set(ready);
+    const lanes = new Map<string, number>();
+    if (!bold) for (const t of foes) for (const [x, k] of exposure(w, t)) lanes.set(x, (lanes.get(x) ?? 0) + k);
+    // mari dove i corsari nemici colpiscono i nostri traffici: lì chi domina già passa alla scorta
+    const hunted = new Set(foes.flatMap((t) => navyOf(w, t).squadrons.filter((x) => x.mission === 'corsa').map((x) => x.sea)));
     for (const q of ready) {
       left.delete(q);
       const mine = squadronPower(q), coastal = q.ships.some(isCoastal);
+      // la flotta più debole manda gli incrociatori contro i mercantili, dove passano più traffici e meno squadre nemiche
+      if (!bold && raider(q) && mine >= 3) {
+        let prey: { sea: string; sc: number } | null = null;
+        for (const [sea, lane] of lanes) {
+          const days = sea === q.sea ? 0 : voyage(w, tag, q, sea);
+          if (!isFinite(days) || days > 45) continue;
+          const sc = (lane / (1 + balance(w, tag, seaPowers(w, sea)).foes / 20) / (1 + days / 30)) * (days || q.mission !== 'corsa' ? 1 : 1.6);
+          if (!prey || sc > prey.sc) prey = { sea, sc };
+        }
+        if (prey) { go(q, prey.sea, 'corsa', base); if (q.mission === 'corsa') continue; }
+      }
       let best: { sea: string; m: Mission; sc: number } | null = null;
       for (const [sea, val] of value) {
         if (coastal && !base.has(sea)) continue;
@@ -232,9 +254,9 @@ function admirals(w: World) {
         // non serve chi arriva dove i nostri dominano già
         const need = others >= b.foes * DOMINANCE && others > 0 ? 0.25 : 1;
         const sc = ((val * need) / (1 + days / 12)) * (days ? 1 : 1.6); // chi c'è già ci resta: niente andirivieni
-        if (!best || sc > best.sc) best = { sea, m: 'dominio', sc };
+        if (!best || sc > best.sc) best = { sea, m: hunted.has(sea) && others >= b.foes * DOMINANCE ? 'scorta' : 'dominio', sc };
       }
-      if (best) { go(q, best.sea, best.m, base); if (q.mission === 'dominio' || q.move) continue; }
+      if (best) { go(q, best.sea, best.m, base); if (q.mission === best.m || q.move) continue; }
       // nessun mare tenibile: si resta al riparo
       const b = balance(w, tag, seaPowers(w, q.sea));
       if (b.foes > b.ours * DOMINANCE && q.mission !== 'porto') { q.station ??= { sea: q.sea, mission: q.mission }; withdraw(w, tag, q); }
@@ -245,11 +267,12 @@ function admirals(w: World) {
 /** Fase settimanale «guerra navale», dopo la marina: scontri, trasporti intercettati, mosse dell'IA, mari chiusi. */
 export function weeklyNavalWar(w: World, sink: GameEvent[]) {
   const s = w.state;
-  if (!s.wars.length && !s.seaBlocks && !Object.values(s.navies ?? {}).some((v) => v.squadrons.some((q) => q.station))) return;
+  if (!s.wars.length && !s.seaBlocks && !s.seaTrade && !Object.values(s.navies ?? {}).some((v) => v.squadrons.some((q) => q.station))) return;
   navalBattles(w, sink);
   intercept(w, sink);
   admirals(w);
   updateBlocks(w, sink);
+  updateSeaTrade(w, sink);
 }
 
 /** Mari della rotta di un'unità dove il nemico può colpire, per avvertire prima dell'imbarco. */

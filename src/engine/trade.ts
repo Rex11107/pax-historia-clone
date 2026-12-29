@@ -1,3 +1,4 @@
+import { tradeCut } from './sea-trade';
 import { techEffects } from './research';
 // Commercio delle risorse: contratti fra due nazioni, gestiti interamente dal motore.
 //
@@ -31,6 +32,8 @@ export interface TradeContract {
   forced?: boolean;
   /** scadenza (giorno) */
   until?: number;
+  /** fermo per un blocco navale: niente merci e niente pagamenti finché la rotta non si riapre */
+  suspended?: boolean;
 }
 
 export const MARGIN = 1.25;
@@ -60,10 +63,12 @@ function ownLots(w: World, tag: Tag) {
   return nationResources(w.map, w.map.resources, s.controller, s.owner, tag, industry(w, tag), (i) => extraLots(w, i), (i) => colonialWeight(w, tag, i), (i, n) => extraLotWeight(w, i, n));
 }
 
-function flows(s: GameState, tag: Tag) {
+/** `all` = anche i contratti fermi per un blocco: la merce resta impegnata. */
+function flows(s: GameState, tag: Tag, all = false) {
   const imports: Partial<Record<ResourceId, number>> = {}, exports: Partial<Record<ResourceId, number>> = {};
   let pay = 0, earn = 0;
   for (const c of contracts(s)) {
+    if (c.suspended && !all) continue;
     if (c.buyer === tag) { imports[c.res] = (imports[c.res] ?? 0) + c.qty; pay += c.price; }
     if (c.seller === tag) { exports[c.res] = (exports[c.res] ?? 0) + c.qty; earn += c.price; }
   }
@@ -97,7 +102,7 @@ export function effectiveResources(w: World, tag: Tag) {
 /** Lotti che il venditore può ancora vendere (le risorse strategiche: ne tiene almeno uno). */
 export function freeLots(w: World, seller: Tag, res: ResourceId): number {
   const own = ownLots(w, seller).count[res] ?? 0;
-  const sold = flows(w.state, seller).exports[res] ?? 0;
+  const sold = flows(w.state, seller, true).exports[res] ?? 0;
   return Math.max(0, own - sold - (RESOURCES[res].strategic ? 1 : 0));
 }
 
@@ -133,6 +138,7 @@ export function quote(w: World, seller: Tag, buyer: Tag, res: ResourceId, qty = 
   else if (!s.nations[seller]?.alive || !s.nations[buyer]?.alive) q.refusal = 'nazione scomparsa';
   else if (w.profiles[seller]?.micro || w.profiles[buyer]?.micro) q.refusal = 'i microstati non commerciano risorse';
   else if (atWar(s, seller, buyer)) q.refusal = 'siete in guerra';
+  else if (tradeCut(w, seller, buyer)) q.refusal = 'un blocco navale chiude la rotta';
   else if (qty < 1 || qty > MAX_LOTS) q.refusal = `da 1 a ${MAX_LOTS} lotti`;
   else if (free < qty) q.refusal = free ? `ne restano in vendita solo ${free} lotti` : 'non ne ha da vendere';
   else if (contracts(s).some((c) => c.seller === seller && c.buyer === buyer && c.res === res)) q.refusal = 'c\'è già un contratto per questa risorsa';
@@ -199,6 +205,7 @@ export function weeklyTrade(w: World, sink: GameEvent[]) {
       if (!c.forced && me !== s.player && opinion(s, me, other) < -40 && contracts(s).includes(c)) cancelTrade(w, c.id, me, sink, `${nationName(w, me)} rompe per l'ostilità`);
     }
     if (!contracts(s).includes(c)) continue;
+    if (c.suspended) continue;
     c.bond ??= [0, 0];
     const sides: [Tag, Tag, 0 | 1][] = [[c.buyer, c.seller, 0], [c.seller, c.buyer, 1]];
     for (const [from, to, k] of sides) {

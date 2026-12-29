@@ -91,8 +91,8 @@ export type Mission = 'porto' | 'dominio' | 'riserva' | 'scorta' | 'corsa';
 export const MISSIONS: Record<Mission, { label: string; desc: string; here: number; near: number }> = {
   dominio: { label: 'Dominio', desc: 'Pattuglia e tiene il mare: tutta la sua forza conta qui.', here: 1, near: 0 },
   riserva: { label: 'Riunita', desc: 'Resta riunita e accorre: metà forza qui e metà in ogni mare vicino.', here: 0.5, near: 0.5 },
-  scorta: { label: 'Scorta', desc: 'Accompagna i convogli: metà forza nel dominio del mare.', here: 0.5, near: 0 },
-  corsa: { label: 'Corsa', desc: 'Cerca i mercantili nemici e sfugge alle squadre: non conta nel dominio del mare.', here: 0, near: 0 },
+  scorta: { label: 'Scorta', desc: 'Accompagna i mercantili: contro i corsari vale doppio, nel dominio del mare metà.', here: 0.5, near: 0 },
+  corsa: { label: 'Corsa', desc: 'Colpisce i mercantili nemici, toglie entrate e porta bottino. Sfugge alle squadre e non conta nel dominio del mare.', here: 0, near: 0 },
   porto: { label: 'In porto', desc: 'Si ripara in fretta e può entrare in arsenale. Non conta nel dominio del mare.', here: 0, near: 0 },
 };
 

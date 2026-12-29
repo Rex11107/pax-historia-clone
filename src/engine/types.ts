@@ -249,6 +249,8 @@ export interface Budget {
   trade?: number;
   /** tributi: incassati dai soggetti (+) o versati al signore (−), non compresi in income */
   tribute?: number;
+  /** guerra al commercio per mare: bottino (+), danni di blocco e corsa (−), non compresi in income */
+  sea?: number;
   /** indennità di guerra a rate: incassate (+) o pagate (−) */
   reparations?: number;
   /** saldo dell'amministrazione delle colonie (concessioni e commercio meno investimenti), non compreso in income */
@@ -357,6 +359,8 @@ export interface GameState {
   navies?: Record<Tag, import('./navy').NavyState>;
   /** mari chiusi a ogni belligerante perché li domina il nemico (naval-war.ts), rifatti ogni settimana */
   seaBlocks?: Record<Tag, string[]>;
+  /** blocco, corsa e bottino della settimana (sea-trade.ts) */
+  seaTrade?: Record<Tag, import('./sea-trade').SeaTrade>;
 }
 
 export interface TurnReport {

@@ -13,8 +13,8 @@ secondo classe e tecnologie; **il giocatore sceglie dove mandare le squadre**.
 |---|---|---|
 | 1 | Mari, divisioni, squadre, cantieri, ricerche, limiti, bilancio, schermata Marina | **fatto** (`mare/flotte`) |
 | 2 | Battaglie navali; dominio del mare su sbarchi, rifornimenti e stretti; l'IA muove le squadre in guerra | **fatto** (`mare/battaglie`) |
-| 3 | Blocco e corsa: contratti coi neutrali, entrate dei porti, scorte | prossimo — Opus |
-| 4 | Equilibrio delle marine 1881-1914 con fonti (programma tedesco del 1898, Giappone, Italia) | Sonnet |
+| 3 | Blocco e corsa: contratti coi neutrali, entrate dei porti, scorte | **fatto** (`mare/blocco`) |
+| 4 | Equilibrio delle marine 1881-1914 con fonti (programma tedesco del 1898, Giappone, Italia) | prossimo — Sonnet |
 | 5 | Mari, nomi, colori e squadre sulla mappa (anticipato: chiesto dal giocatore) | **fatto** (`mare/mappa`) |
 
 Regole per tutti: deterministico; ancore coloniali 4 semi su 4; turno non oltre il 10% in più di `main`.
@@ -30,4 +30,10 @@ Regole per tutti: deterministico; ancore coloniali 4 semi su 4; turno non oltre 
 - Traguardi storici su 4 semi: identici al passo 1 (nelle campagne coloniali il nemico non ha flotta).
 - Guerre di prova: nella guerra russo-turca il Mar Nero passa di mano più volte e la flotta ottomana lo tiene per mesi; fra Regno
   Unito e Francia la Royal Navy perde una battaglia nel golfo di Biscaglia ma chiude Mare del Nord, Arabico e Bengala.
-- Da migliorare: l'IA imbarca ancora truppe su rotte contese e ne perde; la Guerra del Pacifico chiude il mare del Perù, com'era.
+- La Guerra del Pacifico chiude il mare del Perù, com'era.
+
+## Misure del passo 3
+- Guerre di prova: contro la Francia l'Italia ha chiuso il 43% dei porti e perde circa 2,2 milioni a settimana; contro il Regno
+  Unito la Francia arriva al 43% e perde 5,6 milioni; i corsari italiani e francesi costano al nemico 0,1-0,5 milioni.
+- Traguardi storici: guerre e trattati come al passo 2 su 4 semi.
+- L'IA non imbarca più su rotte già pericolose, ma perde ancora uomini quando il mare diventa nemico a viaggio iniziato.

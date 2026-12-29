@@ -5,7 +5,8 @@ import { knows, tech } from '../engine/research';
 import { seaStatus, type SeaStatus } from '../engine/naval-war';
 import { seaDef, seaName, seaNeighbors, SEAS } from '../engine/seas';
 import type { Tag } from '../engine/types';
-import { nationName, type World } from '../engine/world';
+import { seaTradeOf } from '../engine/sea-trade';
+import { enemiesOf, nationName, type World } from '../engine/world';
 import { h } from './dom';
 
 interface Host {
@@ -91,11 +92,25 @@ export class NavyView {
         h('dt', null, 'Forza navale'), h('dd', null, `${Math.round(N.navalOf(w, me))}/100`),
         h('dt', null, 'Divisioni'), h('dd', null, `${N.divisionsOf(w, me)} di ${cap}`),
         h('dt', null, 'Costo'), h('dd', null, `${n1(fleetCost(w, me) * 52)} M l'anno`)),
+      this.warTrade(w, me),
       v.squadrons.length ? h('ul', { class: 'list' }, ...v.squadrons.map((q) => h('li', { onclick: () => { this.open(q); this.focus(q.move?.to ?? q.sea); this.host.rerender(); } },
         h('div', { class: 'row' }, h('b', null, q.name), h('span', { class: 'num' }, `forza ${Math.round(N.squadronPower(q))}`)),
         h('div', { class: 'sub' }, `${q.move ? `in viaggio per ${seaName(q.move.to)}, ${Math.ceil(q.move.days)} giorni` : seaName(q.sea)} · ${N.MISSIONS[q.mission].label} · ${divs(q.ships.length)}`))))
         : h('p', { class: 'muted' }, 'Non abbiamo squadre. Una nave nuova si ordina nei cantieri.'),
       h('p', { class: 'muted' }, `Il tetto delle divisioni cresce con porti e industria. Il costo segue classe, serie e aggiornamenti di ogni nave.`));
+  }
+
+  /** Blocco e corsa: quanto ci costano, quanto costano ai nemici. */
+  private warTrade(w: World, me: Tag): Node | null {
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    const line = (t: Tag) => { const x = seaTradeOf(w, t); return x && (x.blockade || x.raid) ? [x.blockade ? `porti chiusi ${pct(x.blockade)}` : '', x.raid ? `danni dei corsari ${pct(x.raid)}` : ''].filter(Boolean).join(', ') : ''; };
+    const ours = line(me), prizes = seaTradeOf(w, me)?.prizes ?? 0;
+    const theirs = [...enemiesOf(w.state, me)].map((t) => ({ t, l: line(t) })).filter((x) => x.l);
+    if (!ours && !theirs.length && !prizes) return null;
+    return h('div', { class: 'notice' },
+      ours ? h('p', null, h('b', null, 'Contro di noi: '), `${ours}. In bilancio ${n1(w.state.nations[me].lastBudget?.sea ?? 0)} M a settimana.`) : null,
+      ...theirs.map((x) => h('p', null, h('b', null, `${nationName(w, x.t)}: `), `${x.l}.`)),
+      prizes ? h('p', null, `Bottino dei nostri corsari: ${n1(prizes)} M a settimana.`) : null);
   }
 
   private open(q: N.Squadron) { this.squadron = q.id; this.to = q.move?.to ?? q.sea; this.mission = q.mission; this.ship = null; }
