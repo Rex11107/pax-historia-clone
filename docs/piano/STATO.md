@@ -5,7 +5,7 @@ Aggiornato al 29 dicembre 2026: fase C finita, **fase D iniziata dal mare**. Si 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.105 (rifornimenti: #51).
+- **Ultima release**: v0.1.108 (flotte: #54).
 - **Prossimo**: D1, passo 2 — battaglie navali e dominio del mare su sbarchi, rifornimenti e stretti → [`blocchi/D1-mare.md`](blocchi/D1-mare.md). Le alleanze incompatibili (Triplice) stanno in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md), per scelta del giocatore
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
@@ -19,10 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| confine | `fix/confine-papagueria` → `main` | confine fra Stati Uniti e Messico sulla linea Gadsden | unire; dopo l'unione `node scripts/map/check-blocco.mjs --aggiorna` |
-| marina | `mare/flotte` → `main` (contiene `fix/confine-papagueria`) | D1 passo 1: navi, squadre, cantieri, ricerche navali | unire dopo la #53 |
+| mappa dei mari | `mare/mappa` → `main` | D1 passo 5: mari, nomi, colori e squadre sulla mappa | unire |
 
-Le PR #28-#52 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#54 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 

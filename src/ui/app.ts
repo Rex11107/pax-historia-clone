@@ -84,7 +84,7 @@ export class App {
     toast: (m: string) => app.toast(m),
     changed: () => app.afterStateChange(),
     rerender: () => app.render(),
-    center: (x: number, y: number) => app.map.centerPoint(x, y),
+    showSea: (id: string) => app.map.focusSea(id),
   });
   armyTab: 'terra' | 'mare' = 'terra';
   trade: { mode: 'buy' | 'sell'; res: ResourceId; qty: number } = { mode: 'buy', res: 'carbone', qty: 1 };
@@ -102,9 +102,11 @@ export class App {
       this.map = new MapView(canvas, game.world, {
         onProvince: (id) => this.onProvince(id),
         onUnit: (u) => this.selectUnit(u.id),
+        onSea: (id) => this.onSea(id),
       });
       this.bindChrome();
       void this.map.loadPhysical('data/physical1881.json');
+      void this.map.loadSeas('data/mari1881.json');
     } else this.map.setWorld(game.world);
     this.refreshTop();
     this.setTab(game.state.dispatches.length ? 'dispatches' : 'dispatches', false);
@@ -132,6 +134,7 @@ export class App {
       (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showEthnic));
       this.map.invalidate();
     });
+    $('#sea-btn').addEventListener('click', () => { this.seasOn = !this.seasOn; this.syncSeas(); });
     $('#works-btn').addEventListener('click', (e) => {
       this.map.showWorks = !this.map.showWorks;
       (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showWorks));
@@ -167,7 +170,26 @@ export class App {
     this.render();
   }
   openSheet() { this.sheetOpen = true; $('#sheet').classList.add('open'); }
-  closeSheet() { this.sheetOpen = false; $('#sheet').classList.remove('open'); this.cancelPick(); }
+  /** Colori dei mari: col pulsante sulla mappa, e da soli finché è aperta la Marina. */
+  private seasOn = false;
+  private syncSeas() {
+    if (!this.map) return;
+    const navy = this.sheetOpen && this.tab === 'army' && this.armyTab === 'mare';
+    this.map.showSeas = this.seasOn || navy;
+    this.map.selectedSea = navy ? this.navy.shownSea() : null;
+    $('#sea-btn').setAttribute('aria-pressed', String(this.map.showSeas));
+    this.map.invalidate();
+  }
+  private onSea(id: string) {
+    if (this.tab === 'peace') return;
+    this.map.selectedProvince = null; this.provinceId = null;
+    const ordering = this.sheetOpen && this.tab === 'army' && this.armyTab === 'mare' && !!this.navy.squadron;
+    this.armyTab = 'mare';
+    this.navy.tapSea(id, ordering);
+    this.setTab('army');
+    this.map.focusSea(id, true);
+  }
+  closeSheet() { this.sheetOpen = false; this.syncSeas(); $('#sheet').classList.remove('open'); this.cancelPick(); }
 
   render() {
     touchBuildings(); // un'azione del giocatore (cessione, pace, annessione) può aver cambiato i padroni: bilancio e logistica da rifare
@@ -186,6 +208,7 @@ export class App {
     const [t, node] = views[this.tab]();
     title.textContent = t;
     body.replaceChildren(node);
+    this.syncSeas();
     // la conversazione usa quasi tutto lo schermo e si apre sull'ultimo messaggio (letto dall'inizio)
     const inChat = this.tab === 'diplomacy' && !!this.chatWith;
     $('#sheet').classList.toggle('tall', inChat || (this.tab === 'government' && this.govTab === 'research'));
@@ -275,7 +298,7 @@ export class App {
 
   // --- viste ---
   private viewForces(): Node {
-    const go = (t: 'terra' | 'mare', label: string) => h('button', { class: this.armyTab === t ? 'on' : '', onclick: () => { this.armyTab = t; this.navy.squadron = null; this.render(); } }, label);
+    const go = (t: 'terra' | 'mare', label: string) => h('button', { class: this.armyTab === t ? 'on' : '', onclick: () => { this.armyTab = t; this.navy.squadron = null; this.navy.sea = null; this.render(); } }, label);
     return h('div', null, h('div', { class: 'seg subnav' }, go('terra', 'Esercito'), go('mare', 'Marina')), this.armyTab === 'mare' ? this.navy.view() : this.viewArmy());
   }
 

@@ -1,6 +1,5 @@
 // Marina: squadre, ordini, arsenale e cantieri (scheda «Esercito», voce «Marina»).
 import { fleetCost, navyBudget } from '../engine/economy';
-import { laea } from '../engine/map';
 import * as N from '../engine/navy';
 import { knows, tech } from '../engine/research';
 import { seaDef, seaName, seaNeighbors, SEAS } from '../engine/seas';
@@ -13,8 +12,8 @@ interface Host {
   toast(msg: string): void;
   changed(): void;
   rerender(): void;
-  /** inquadra un punto della mappa (km) */
-  center(x: number, y: number): void;
+  /** inquadra un mare sulla mappa */
+  showSea(id: string): void;
 }
 
 const n1 = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
@@ -23,6 +22,8 @@ const divs = (n: number) => (n === 1 ? '1 divisione' : `${n} divisioni`);
 
 export class NavyView {
   squadron: string | null = null;
+  /** mare aperto (toccato sulla mappa o scelto dalla lista) */
+  sea: string | null = null;
   private page: 'squadre' | 'cantieri' | 'mari' = 'squadre';
   /** destinazione scelta e non ancora ordinata */
   private to = '';
@@ -36,6 +37,7 @@ export class NavyView {
     const w = this.host.world, me = w.state.player, v = N.navyOf(w, me);
     const q = v.squadrons.find((x) => x.id === this.squadron);
     if (q) return this.viewSquadron(w, me, q);
+    if (this.sea) return this.viewSea(w, me, this.sea);
     const go = (p: typeof this.page, label: string) => h('button', { class: this.page === p ? 'on' : '', onclick: () => { this.page = p; this.host.rerender(); } }, label);
     return h('div', null,
       h('div', { class: 'seg subnav' }, go('squadre', 'Squadre'), go('cantieri', `Cantieri${v.yard.length ? ` (${v.yard.length})` : ''}`), go('mari', 'Mari')),
@@ -46,7 +48,33 @@ export class NavyView {
     this.host.toast(err ? `Non si può: ${err}.` : ok);
     if (!err) this.host.changed(); else this.host.rerender();
   }
-  private focus(sea: string) { const [x, y] = laea(...seaDef(sea)!.at); this.host.center(x, y); }
+  private focus(sea: string) { this.host.showSea(sea); }
+
+  /** Il mare da mettere in evidenza sulla mappa. */
+  shownSea(): string | null { return this.squadron ? this.to || null : this.sea; }
+  /** Tocco su un mare: con una squadra aperta è la sua destinazione, altrimenti si apre la scheda del mare. */
+  tapSea(id: string, ordering: boolean) { if (ordering) this.to = id; else { this.squadron = null; this.sea = id; } }
+
+  private viewSea(w: World, me: Tag, id: string): Node {
+    const p = N.seaPowers(w, id), base = N.bases(w, me);
+    const all = Object.keys(w.state.navies ?? {}).flatMap((tag) => N.navyOf(w, tag).squadrons.filter((q) => q.sea === id).map((q) => ({ tag, q })));
+    const line = (q: N.Squadron) => `${N.MISSIONS[q.mission].label} · ${divs(q.ships.length)} · forza ${Math.round(N.squadronPower(q))}${q.move ? ` · in viaggio per ${seaName(q.move.to)}` : ''}`;
+    const mine = all.filter((x) => x.tag === me), others = all.filter((x) => x.tag !== me);
+    const away = N.navyOf(w, me).squadrons.filter((q) => q.sea !== id && q.ships.length).map((q) => ({ q, days: N.voyage(w, me, q, id) })).filter((x) => isFinite(x.days)).sort((a, b) => a.days - b.days);
+    const total = p.reduce((t, x) => t + x.power, 0);
+    const near = seaNeighbors(w, id);
+    return h('div', null,
+      h('button', { class: 'link', onclick: () => { this.sea = null; this.page = 'mari'; this.host.rerender(); } }, '‹ Tutti i mari'),
+      h('h3', null, seaName(id)),
+      h('p', { class: 'sub' }, `${base.has(id) ? 'Abbiamo una base ⚓' : 'Non abbiamo basi'} · nostre divisioni in missione ${N.atSea(w, me, id)} di ${seaDef(id)!.cap}`),
+      h('h3', null, 'Chi tiene il mare'),
+      p.length ? h('ul', { class: 'list plain' }, ...p.slice(0, 5).map((x) => h('li', null, h('div', { class: 'row' }, h('span', null, nationName(w, x.tag)), h('span', { class: 'num' }, Math.round(x.power))), h('div', { class: 'meter' }, h('i', { style: `width:${Math.round((x.power / total) * 100)}%;background:${w.profiles[x.tag]?.color ?? '#999'}` }))))) : h('p', { class: 'muted' }, 'Nessuna squadra in missione.'),
+      h('h3', null, 'Nostre squadre'),
+      mine.length ? h('ul', { class: 'list' }, ...mine.map(({ q }) => h('li', { onclick: () => { this.open(q); this.host.rerender(); } }, h('b', null, q.name), h('div', { class: 'sub' }, line(q))))) : h('p', { class: 'muted' }, 'Nessuna.'),
+      away.length ? h('div', null, h('h3', null, 'Manda qui'), h('ul', { class: 'list' }, ...away.map(({ q, days }) => h('li', { onclick: () => { this.open(q); this.to = id; this.host.rerender(); } }, h('div', { class: 'row' }, h('b', null, q.name), h('span', { class: 'num' }, `${days} giorni`)), h('div', { class: 'sub' }, `${seaName(q.sea)} · ${line(q)}`))))) : null,
+      others.length ? h('div', null, h('h3', null, 'Squadre straniere'), h('ul', { class: 'list plain' }, ...others.map(({ tag, q }) => h('li', null, h('b', null, `${q.name} (${nationName(w, tag)})`), h('div', { class: 'sub' }, line(q)))))) : null,
+      near.length ? h('p', { class: 'sub' }, 'Mari vicini: ', ...near.flatMap((x, i) => [i ? ', ' : '', h('button', { class: 'link', onclick: () => { this.sea = x; this.focus(x); this.host.rerender(); } }, seaName(x))])) : null);
+  }
 
   private viewFleet(w: World, me: Tag, v: N.NavyState): Node {
     const cap = N.navyCap(w, me);
@@ -82,14 +110,14 @@ export class NavyView {
     const same = (q.move?.to ?? q.sea) === to && q.mission === mission;
     const others = v.squadrons.filter((x) => x !== q && x.sea === q.sea && !x.move);
     return h('div', null,
-      h('button', { class: 'link', onclick: () => { this.squadron = null; this.host.rerender(); } }, '‹ Tutte le squadre'),
+      h('button', { class: 'link', onclick: () => { this.squadron = null; this.sea = null; this.page = 'squadre'; this.host.rerender(); } }, '‹ Tutte le squadre'),
       h('h3', null, q.name, ' ', h('button', { class: 'link', onclick: () => { const n = prompt('Nome della squadra', q.name); if (n) { N.renameSquadron(w, me, q.id, n); this.host.changed(); } } }, 'rinomina')),
       h('p', { class: 'sub' }, `${q.move ? `In viaggio per ${seaName(q.move.to)}: ${Math.ceil(q.move.days)} giorni` : seaName(q.sea)} · forza ${Math.round(N.squadronPower(q))} · ${n1(N.squadronKnots(q))} nodi`),
       h('div', { class: 'seg' }, ...(Object.keys(N.MISSIONS) as N.Mission[]).map((m) => h('button', { class: m === mission ? 'on' : '', onclick: () => { this.mission = m; this.host.rerender(); } }, N.MISSIONS[m].label))),
       h('p', { class: 'sub' }, N.MISSIONS[mission].desc),
       h('label', { class: 'field' }, 'Mare',
         h('select', { onchange: (e: Event) => { this.to = (e.target as HTMLSelectElement).value; this.focus(this.to); this.host.rerender(); } }, ...groups.filter(([, l]) => l.length).map(([g, l]) => h('optgroup', { label: g }, ...l.map(opt)))),
-        h('small', null, `⚓ = abbiamo una base. Regge ${seaDef(to)!.cap} nostre divisioni in missione; ne avremmo ${N.atSea(w, me, to, q.id) + (mission === 'porto' ? 0 : q.ships.length)}.`)),
+        h('small', null, `Puoi anche toccare il mare sulla mappa. ⚓ = abbiamo una base. Regge ${seaDef(to)!.cap} nostre divisioni in missione; ne avremmo ${N.atSea(w, me, to, q.id) + (mission === 'porto' ? 0 : q.ships.length)}.`)),
       h('div', { class: 'buttons' }, h('button', { class: 'primary', disabled: !!err || same, onclick: () => this.act(N.orderSquadron(w, me, q.id, to, mission), days ? `${q.name} salpa per ${seaName(to)}: ${days} giorni.` : `${q.name}: ${N.MISSIONS[mission].label.toLowerCase()}.`) }, same ? 'Ordine in corso' : days ? `Ordina (${days} giorni)` : 'Ordina')),
       err && !same ? h('p', { class: 'notice' }, `Non si può: ${err}.`) : null,
       h('h3', null, 'Navi'),
@@ -155,8 +183,8 @@ export class NavyView {
       .filter((r) => r.n || base.has(r.x.id) || r.p.some((y) => y.tag === me))
       .sort((a, b) => b.n - a.n || (a.x.name < b.x.name ? -1 : 1));
     return h('div', null,
-      h('p', { class: 'sub' }, 'Chi tiene i mari dove abbiamo navi o basi. Il dominio non ferma ancora sbarchi e convogli: arriva col prossimo aggiornamento.'),
-      rows.length ? h('ul', { class: 'list' }, ...rows.map(({ x, p, n }) => h('li', { onclick: () => this.focus(x.id) },
+      h('p', { class: 'sub' }, 'Sulla mappa ogni mare ha il colore di chi lo tiene, a righe se è conteso; un tocco lo apre. Qui sotto quelli dove abbiamo navi o basi. Il dominio non ferma ancora sbarchi e convogli: arriva col prossimo aggiornamento.'),
+      rows.length ? h('ul', { class: 'list' }, ...rows.map(({ x, p, n }) => h('li', { onclick: () => { this.sea = x.id; this.focus(x.id); this.host.rerender(); } },
         h('div', { class: 'row' }, h('b', null, `${x.name}${base.has(x.id) ? ' ⚓' : ''}`), h('span', { class: 'num' }, `${n}/${x.cap}`)),
         h('div', { class: 'sub' }, p.length ? p.slice(0, 4).map((y) => `${nationName(w, y.tag)} ${Math.round(y.power)}`).join(' · ') : 'nessuna squadra')))) : h('p', { class: 'muted' }, 'Non abbiamo né navi né porti.'));
   }
