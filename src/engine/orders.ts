@@ -6,7 +6,8 @@ import { disengage } from './combat';
 import { mayAnnex } from './colonial';
 import { TERRAIN_SPEED, type Edge } from './map';
 import type { Condition, GameEvent, Order, Unit, UnitType } from './types';
-import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World, navalOf } from './world';
+import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World } from './world';
+import { navalOf } from './navy';
 import { placeName } from '../scenario/nomiProvince';
 
 export const UNIT_STATS: Record<UnitType, { speed: number; attack: number; defense: number }> = {

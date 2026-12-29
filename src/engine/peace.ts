@@ -10,7 +10,8 @@ import { RESOURCES, type ResourceId } from './resources';
 import { stanceRefusal, subjectOf, setSubject, type SubjectLevel } from './vassals';
 import { peaceVerdict } from './politics';
 import type { GameEvent, NationState, Tag, War } from './types';
-import { atWar, changeOpinion, clamp, di, emit, nationName, type World, navalOf } from './world';
+import { atWar, changeOpinion, clamp, di, emit, nationName, type World } from './world';
+import { navalOf } from './navy';
 import { contracts } from './trade';
 import { placeName } from '../scenario/nomiProvince';
 

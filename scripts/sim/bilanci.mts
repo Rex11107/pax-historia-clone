@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { newGame } from '../../src/engine/setup';
 import { runTurn } from '../../src/engine/turn';
-import { navalOf } from '../../src/engine/world';
+import { navalOf } from '../../src/engine/navy';
 import { budget } from '../../src/engine/economy';
 
 const seed = process.argv[2] ?? 'regnum';

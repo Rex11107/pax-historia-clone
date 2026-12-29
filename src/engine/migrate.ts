@@ -2,12 +2,14 @@
 // forma, un passo di migrazione porta i salvataggi vecchi alla forma nuova invece di rifiutarli.
 // Deterministico e senza effetti esterni: riceve uno stato letto dal disco e la mappa, restituisce lo stato pronto.
 
+import { seedNavies } from './navy';
+import { startKnown, tech } from './research';
 import { rescaleTreasury } from './ledger';
 import { profilesFor } from './setup';
 import type { GameState, MapData } from './types';
 
 /** Versione della forma dello stato. Si alza di uno a ogni cambiamento che un salvataggio vecchio non ha. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /**
  * Impronta della mappa: numero di province e centri arrotondati al decimo di grado. Cambia se le province si
@@ -67,6 +69,18 @@ const STEPS: Record<number, (s: Raw, map: MapData) => void> = {
       delete n.lastBudget;
     }
     s.credit ??= {};
+  },
+  // 6 → 7 (blocco D1): le marine diventano navi e squadre. Ogni nazione riparte dalla flotta del 1881; le ricerche navali che nel
+  // 1881 si conoscevano già si aggiungono in testa all'elenco, dove stanno le conoscenze di partenza
+  6: (s) => {
+    for (const n of Object.values(s.nations!)) delete (n as { fleet?: number }).fleet;
+    seedNavies(s as GameState);
+    const r = s.research;
+    if (r) for (const tag of Object.keys(r.known)) {
+      const add = startKnown(tag, profilesFor()[tag]).filter((id) => tech(id)!.cat === 'navale' && !r.known[tag].includes(id));
+      r.known[tag].unshift(...add);
+      r.start[tag] = (r.start[tag] ?? 0) + add.length;
+    }
   },
 };
 

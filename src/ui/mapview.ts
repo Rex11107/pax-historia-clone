@@ -384,6 +384,13 @@ export class MapView {
     this.dirty = true;
   }
 
+  /** Inquadra un punto qualsiasi (km, y verso il nord), nella metà di schermo sopra il pannello. */
+  centerPoint(x: number, y: number) {
+    this.cam.scale = Math.min(this.cam.scale, 0.2);
+    this.cam.x = x; this.cam.y = -y + (window.innerWidth < 900 ? window.innerHeight / 5 / this.cam.scale : 0);
+    this.dirty = true;
+  }
+
   /** Inquadra due province nella parte alta dello schermo (sopra il pannello, su telefono). */
   focusBetween(a: number, b: number) {
     const pa = this.world.map.provinces[a].c, pb0 = this.world.map.provinces[b].c;

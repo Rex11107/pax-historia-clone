@@ -7,7 +7,7 @@ import { controlOf, debtCap, debtRate } from '../src/engine/credit';
 import { payIndemnity } from '../src/engine/peace';
 import { popAt } from '../src/engine/population';
 import type { GameEvent } from '../src/engine/types';
-import { navalOf } from '../src/engine/world';
+import { navalOf, setAuto, weeklyNavy } from '../src/engine/navy';
 import { FINANCE_1881 } from '../src/scenario/finance1881';
 import { colonialWeight } from '../src/engine/ethnic';
 import { nationResources } from '../src/engine/resources';
@@ -280,7 +280,8 @@ describe('scelte di spesa (corte 03, punti 7, 10, 11)', () => {
     const f0 = budget(w, 'GER').fleet!;
     expect(setPolicy(w, 'GER', 'navy', 'program')).toBeNull();
     expect(budget(w, 'GER').fleet!).toBeGreaterThan(f0);
-    for (let i = 0; i < 52; i++) weeklyEconomy(w, []);
+    setAuto(w, 'GER', true); // i cantieri lavorano solo su ordine
+    for (let i = 0; i < 156; i++) { w.state.day += 7; weeklyEconomy(w, []); weeklyNavy(w, []); }
     expect(navalOf(w, 'GER')).toBeGreaterThan(37);
     expect(setPolicy(w, 'SWI', 'navy', 'program')).toMatch(/coste/);
   });

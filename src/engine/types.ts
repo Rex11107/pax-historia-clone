@@ -226,8 +226,6 @@ export interface NationState {
   stability: number; // 0-100
   warExhaustion: number; // 0-100
   rail: number; // 0-100, cresce con gli investimenti
-  /** punti di forza navale guadagnati o persi dal 1881 (politica navale) */
-  fleet?: number;
   /** opinione di questa nazione verso le altre, -100..100 (asimmetrica) */
   opinion: Record<Tag, number>;
   policies: Policies;
@@ -355,6 +353,8 @@ export interface GameState {
   dispatches: { turn: number; day: number; text: string; notes?: string }[];
   chats: Record<Tag, ChatMessage[]>;
   nextId: number;
+  /** le marine (navy.ts): squadre, cantieri, fondo delle costruzioni */
+  navies?: Record<Tag, import('./navy').NavyState>;
 }
 
 export interface TurnReport {

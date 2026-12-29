@@ -146,6 +146,3 @@ export function provincesOf(w: World, tag: Tag, by: 'owner' | 'controller' = 'ow
 }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-/** Forza navale di oggi: quella del 1881 più ciò che la politica navale ha aggiunto o tolto (corte 03, punto 6). */
-export const navalOf = (w: World, tag: Tag) => clamp((w.profiles[tag]?.naval ?? 0) + (w.state.nations[tag]?.fleet ?? 0), 0, 100);
