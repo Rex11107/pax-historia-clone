@@ -126,6 +126,8 @@ describe('terra mancante (riempimenti.geojson)', () => {
     for (const [n, lon, lat, prov] of posti) { const p = w.map.locate(lon, lat); expect(p === null ? 'mare' : w.map.provinces[p].name, n).toBe(prov); }
     const id = (n: string) => MAP.provinces.find((p) => p.name === n)!.id;
     expect(MAP.provinces[id('Sonora settentrionale')].n).toContain(id('Baja California'));
+    // il confine è la linea Gadsden: a sud tutto è messicano, e Guadalupe pure
+    for (const [lon, lat, prov] of [[-111.95, 31.3, 'Sonora settentrionale'], [-113.2, 31.8, 'Sonora settentrionale'], [-112.6, 32.1, 'Papaguería'], [-118.29, 29.03, 'Baja California']] as [number, number, string][]) expect(w.map.provinces[w.map.locate(lon, lat)!].name).toBe(prov);
     expect(MAP.provinces[id('La Paz (Baja California)')].n).toContain(id('Baja California meridionale'));
   });
 });
