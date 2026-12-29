@@ -139,3 +139,27 @@ export const FLEETS_1881: Record<Tag, Start[]> = {
   ARG: [q('Squadra del Plata', 'plata', 'dominio', 0, 0, 1, 0, 2, 0)],
   BRA: [q('Squadra di Rio', 'brasile', 'dominio', 0, 0, 6, 4, 0, 0), q('Divisione del Sud', 'plata', 'scorta', 0, 0, 0, 2, 0, 0)],
 };
+
+/** I programmi navali storici (passo 4 di D1). Dall'anno `da`, e fino alla voce successiva:
+ *  - `bb`, `inc`: quante divisioni di corazzate e di incrociatori cerca l'IA; oltre quel numero non ne aggiunge e radia le
+ *    più vecchie;  `mod`: quante policalibro al più, oltre alle `dn` dreadnought;
+ *  - `fondi`: quota delle entrate che l'IA aggiunge alle costruzioni (le leggi navali tedesche, il piano giapponese);
+ *  - `posti`: divisioni che gli arsenali reggono almeno (vale per tutti);
+ *  - `estero`: si ordinano nei cantieri inglesi gli scafi che non si sanno ancora progettare (vale per tutti, +10%).
+ * Il giocatore non è legato a `bb`, `inc`, `mod`, `dn` e `fondi`.
+ * Taratura sulle proporzioni di tonnellaggio fra le potenze del 1890, 1900, 1910 e 1914 (P. Kennedy, «The Rise and Fall of
+ * the Great Powers», tabella 20; Hansard, 25 luglio 1910, per Germania e Stati Uniti). I numeri di divisioni sono nostri [~].
+ */
+export interface Program { da: number; bb: number; inc: number; mod: number; dn: number; fondi?: number; posti?: number; estero?: boolean }
+const p = (da: number, bb: number, inc: number, mod: number, dn: number, extra: Partial<Program> = {}): Program => ({ da, bb, inc, mod, dn, ...extra });
+
+export const PROGRAMS: Record<Tag, Program[]> = {
+  FRA: [p(1881, 11, 10, 0, 0), p(1890, 10, 9, 4, 0), p(1898, 9, 8, 7, 0), p(1909, 8, 7, 6, 2)],
+  ITA: [p(1881, 5, 5, 0, 0), p(1892, 5, 5, 2, 0), p(1900, 4, 4, 3, 0), p(1909, 4, 4, 2, 2)],
+  RUS: [p(1881, 6, 6, 0, 0), p(1892, 8, 6, 4, 0), p(1905, 6, 5, 4, 0), p(1909, 5, 5, 3, 2)],
+  USA: [p(1881, 0, 10, 0, 0), p(1886, 3, 8, 0, 0), p(1895, 4, 8, 2, 0), p(1903, 9, 7, 6, 0), p(1908, 8, 7, 5, 3)],
+  GER: [p(1881, 6, 6, 0, 0), p(1890, 6, 7, 2, 0), p(1898, 11, 7, 6, 0, { fondi: 0.05, posti: 34 }), p(1908, 11, 7, 6, 5, { fondi: 0.06, posti: 38 })],
+  AUH: [p(1881, 5, 5, 0, 0), p(1900, 6, 6, 3, 0), p(1909, 6, 6, 3, 1)],
+  JAP: [p(1881, 1, 2, 0, 0), p(1885, 1, 4, 0, 0, { fondi: 0.03, estero: true, posti: 12 }),
+    p(1894, 3, 5, 3, 0, { fondi: 0.09, estero: true, posti: 18 }), p(1906, 5, 5, 3, 2, { fondi: 0.09, estero: true, posti: 20 })],
+};

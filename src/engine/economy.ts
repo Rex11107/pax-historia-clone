@@ -5,7 +5,7 @@ import { researchCost, techEffects } from './research';
 import { ROMAN, UNIT_LABEL } from './setup';
 import type { Budget, GameEvent, Policies, Tag, UnitType } from './types';
 import { clamp, emit, enemiesOf, hostileUnitsAt, rand, warsOf, type World } from './world';
-import { BUILD_SHARE, fleet1881, fleetUpkeep, navalOf, navyOf, setAside } from './navy';
+import { BUILD_SHARE, fleet1881, fleetUpkeep, navalOf, navyOf, setAside, program } from './navy';
 import { effectiveResources } from './trade';
 import { govEffects } from './politics';
 import { buildingIncome, industryOf, maintenanceOf, manpowerBonus, recruitDiscount } from './construction';
@@ -178,7 +178,9 @@ export function navyBudget(w: World, tag: Tag): { keep: number; build: number; y
   const dear = (1 + (0.02 * w.state.day) / 365.25) / 52;
   const base = (was > 0 ? old * (now / was) : old + (now * (w.profiles.GBR?.navyCost ?? 270)) / fleet1881('GBR').upkeep) * dear;
   if (!(was > 0 || now > 0 || v.yard.length || pol === 'program')) return { keep: base * POLICY_EFFECTS.navy[pol].cost, build: 0, yearly: 0 };
-  const share = pol === 'reduced' ? 0 : BUILD_SHARE * base + (pol === 'program' ? 0.1 + 0.02 * navalOf(w, tag) : 0);
+  // le leggi navali storiche (PROGRAMS): denaro in più agli scali delle IA che le hanno avute
+  const law = tag === w.state.player ? 0 : (program(w, tag)?.fondi ?? 0) * (w.state.nations[tag].lastBudget?.income ?? 0);
+  const share = pol === 'reduced' ? 0 : BUILD_SHARE * base + law + (pol === 'program' ? 0.1 + 0.02 * navalOf(w, tag) : 0);
   const idle = !v.yard.length && v.fund >= share * 52;
   return { keep: base * (1 - BUILD_SHARE) * (pol === 'reduced' ? 0.9 : 1), build: idle ? 0 : share, yearly: share * 52 };
 }
@@ -310,7 +312,7 @@ export function aiFinances(w: World, tag: Tag) {
     else if (pol.tax === 'low') pol.tax = 'normal';
     else if (pol.tax === 'normal') pol.tax = 'high';
     else if (pol.infrastructure === 'normal') pol.infrastructure = 'none';
-    else if (pol.navy === 'normal' && pr.naval > 0 && !war) pol.navy = 'reduced';
+    else if (pol.navy === 'normal' && pr.naval > 0 && !war && !program(w, tag)?.fondi) pol.navy = 'reduced'; // una legge navale non si ferma
     return;
   }
   // le imposte alte sono un'emergenza (fanno cadere i governi): si tolgono appena c'è una scorta, o se senza di loro si resta in pari

@@ -7,13 +7,13 @@
 //  - il mantenimento segue classe, serie e aggiornamenti: il bilancio del 1881 vale per la flotta del 1881 (`fleetCost`).
 // `navalOf` (world.ts) resta la misura da 0 a 100 usata da sbarchi, rifornimenti e colonie: la forza navale del profilo per la
 // radice di quanto la flotta è cresciuta. Al 1° gennaio 1881 non cambia nulla.
-import { FLEETS_1881, MISSIONS, REFITS, SHIP_CLASSES, STATIONS, type Hull, type Mission, type Refit, type ShipClass } from '../scenario/navy1881';
+import { FLEETS_1881, MISSIONS, PROGRAMS, REFITS, SHIP_CLASSES, STATIONS, type Program, type Hull, type Mission, type Refit, type ShipClass } from '../scenario/navy1881';
 import { buildings, controlled, industryOf } from './construction';
 import { navyBudget } from './economy';
 import { knows } from './research';
 import { seaDef, seaName, seaNeighbors, SEAS, seasOf, seaToSea } from './seas';
 import type { GameEvent, GameState, Tag } from './types';
-import { allied, clamp, emit, warsOf, type World } from './world';
+import { allied, clamp, dateOf, emit, warsOf, type World } from './world';
 
 export { MISSIONS, REFITS, SHIP_CLASSES };
 export type { Mission, Refit, ShipClass };
@@ -124,6 +124,23 @@ export function navalOf(w: World, tag: Tag): number {
 export const fleetPower = (w: World, tag: Tag) => sum(shipsOf(w, tag), shipPower);
 export const fleetUpkeep = (w: World, tag: Tag) => sum(shipsOf(w, tag), shipUpkeep);
 
+// --- programmi navali ---
+
+/** Il programma navale in vigore oggi (null per chi non ne ha uno). */
+export function program(w: World, tag: Tag): Program | null {
+  const year = dateOf(w.state.day).getUTCFullYear();
+  let out: Program | null = null;
+  for (const x of PROGRAMS[tag] ?? []) if (x.da <= year) out = x;
+  return out;
+}
+/** Uno scafo che si ordina all'estero: non lo sappiamo progettare, ma i cantieri inglesi sì (e non siamo in guerra con loro). */
+export function fromAbroad(w: World, tag: Tag, cls: ShipClass, tier: number): boolean {
+  const t = SHIP_CLASSES[cls]?.hulls[tier - 1]?.tech;
+  return !!t && !knows(w, tag, t) && !!program(w, tag)?.estero && !!w.state.nations.GBR?.alive && knows(w, 'GBR', t)
+    && !warsOf(w.state, tag).some((x) => (x.attackers.includes('GBR') && x.defenders.includes(tag)) || (x.defenders.includes('GBR') && x.attackers.includes(tag)));
+}
+const canDesign = (w: World, tag: Tag, cls: ShipClass, tier: number) => { const t = SHIP_CLASSES[cls].hulls[tier - 1].tech; return !t || knows(w, tag, t) || fromAbroad(w, tag, cls, tier); };
+
 // --- limiti ---
 
 /** Quante divisioni regge una nazione: arsenali (porti che controlla) e industria. Mai meno della flotta del 1881 più due. */
@@ -133,7 +150,7 @@ export function navyCap(w: World, tag: Tag): number {
   for (const p of controlled(w, tag)) if (w.state.owner[p] === tag && w.map.provinces[p].coast) ports += b[p]?.porto ?? 0;
   const was = fleet1881(tag).count;
   if (!ports) return was;
-  return clamp(Math.round(4 + 0.16 * industryOf(w, tag) + 0.6 * ports), was ? was + 2 : 0, MAX_NATION);
+  return clamp(Math.max(program(w, tag)?.posti ?? 0, Math.round(4 + 0.16 * industryOf(w, tag) + 0.6 * ports)), was ? was + 2 : 0, MAX_NATION);
 }
 /** Divisioni che ci sono o si stanno costruendo. */
 export const divisionsOf = (w: World, tag: Tag) => { const v = navyOf(w, tag); return v.squadrons.reduce((n, q) => n + q.ships.length, 0) + v.yard.filter((j) => j.build && !(j.build.replaces && findShip(v, j.build.replaces))).length; };
@@ -260,7 +277,7 @@ export function scrapShip(w: World, tag: Tag, id: string): string | null {
 export function buildRefusalShip(w: World, tag: Tag, cls: ShipClass, tier: number, replaces?: string): string | null {
   const h = SHIP_CLASSES[cls]?.hulls[tier - 1];
   if (!h) return 'nave sconosciuta';
-  if (h.tech && !knows(w, tag, h.tech)) return 'manca la ricerca';
+  if (!canDesign(w, tag, cls, tier)) return 'manca la ricerca';
   if (!homeSea(w, tag)) return 'serve un porto nostro sul mare';
   if (navyOf(w, tag).yard.length >= MAX_YARD) return `i cantieri hanno già ${MAX_YARD} lavori`;
   const cap = navyCap(w, tag);
@@ -272,7 +289,8 @@ export function buildShip(w: World, tag: Tag, cls: ShipClass, tier: number, repl
   const err = buildRefusalShip(w, tag, cls, tier, replaces);
   if (err) return err;
   const v = own(w, tag), h = SHIP_CLASSES[cls].hulls[tier - 1];
-  v.yard.push({ id: `j${++v.seq}`, build: { cls, tier, ...(replaces ? { replaces } : {}) }, price: h.price, paid: 0, weeks: h.weeks });
+  const price = fromAbroad(w, tag, cls, tier) ? Math.round(h.price * 11) / 10 : h.price;
+  v.yard.push({ id: `j${++v.seq}`, build: { cls, tier, ...(replaces ? { replaces } : {}) }, price, paid: 0, weeks: h.weeks });
   return null;
 }
 
@@ -414,8 +432,18 @@ const WANT: Record<'grande' | 'piccola', Record<ShipClass, number>> = {
 /** Una scelta per volta: gli ammodernamenti delle squadre in porto o vicine a un arsenale, poi navi nuove al posto delle vecchie. */
 export function admiralty(w: World, tag: Tag, yearly: number) {
   const v = own(w, tag);
-  if (v.yard.length >= MAX_YARD - 1 || yearly <= 0) return;
   const war = warsOf(w.state, tag).length > 0;
+  // il programma storico lega solo l'IA: il giocatore che affida i cantieri sceglie lui quanto crescere
+  const plan = tag === w.state.player ? null : program(w, tag);
+  const limit: Partial<Record<ShipClass, number>> = plan ? { corazzata: plan.bb, incrociatore: plan.inc } : {};
+  // oltre il programma, in pace si radia la divisione più vecchia (una per volta)
+  if (plan && !war) for (const cls of Object.keys(limit) as ShipClass[]) {
+    const l = shipsOf(w, tag).filter((x) => x.cls === cls);
+    if (l.length <= limit[cls]!) continue;
+    const old = l.filter((x) => !jobOf(v, x.id)).sort((a, b) => a.tier - b.tier || (a.id < b.id ? -1 : 1))[0];
+    if (old) scrapShip(w, tag, old.id);
+  }
+  if (v.yard.length >= MAX_YARD - 1 || yearly <= 0) return;
   const big = fleet1881(tag).count >= 9;
   // ammodernamento: in pace l'IA fa rientrare una sola divisione per volta
   if (!war && !v.yard.some((j) => j.refit)) {
@@ -439,7 +467,10 @@ export function admiralty(w: World, tag: Tag, yearly: number) {
   const all = shipsOf(w, tag);
   const count = (c: ShipClass) => all.filter((x) => x.cls === c).length + v.yard.filter((j) => j.build?.cls === c).length;
   const cap = navyCap(w, tag), want = WANT[big ? 'grande' : 'piccola'];
-  const best = (c: ShipClass) => { const hs = SHIP_CLASSES[c].hulls; for (let i = hs.length; i > 0; i--) { const h = hs[i - 1]; if (!h.tech || knows(w, tag, h.tech)) return i; } return 0; };
+  // corazzate dalla serie `t` in su, in servizio o sugli scali
+  const from = (t: number) => all.filter((x) => x.cls === 'corazzata' && x.tier >= t).length + v.yard.filter((j) => j.build?.cls === 'corazzata' && j.build.tier >= t).length;
+  const allowed = (c: ShipClass, tier: number) => !plan || c !== 'corazzata' || ((tier < 3 || from(3) < plan.mod + plan.dn) && (tier < 4 || from(4) < plan.dn));
+  const best = (c: ShipClass) => { for (let i = SHIP_CLASSES[c].hulls.length; i > 0; i--) if (canDesign(w, tag, c, i) && allowed(c, i)) return i; return 0; };
   const picks: { cls: ShipClass; tier: number; v: number; scrap?: Ship }[] = [];
   const free = cap - divisionsOf(w, tag);
   for (const cls of Object.keys(want) as ShipClass[]) {
@@ -450,7 +481,7 @@ export function admiralty(w: World, tag: Tag, yearly: number) {
     // si radia la più vecchia di una serie passata; di pari serie si aggiunge soltanto, se c'è posto
     const old = all.filter((x) => x.cls === cls && x.tier < tier && !jobOf(v, x.id) && !v.yard.some((j) => j.build?.replaces === x.id)).sort((a, b) => a.tier - b.tier || (a.id < b.id ? -1 : 1))[0];
     const lack = want[cls] * cap - count(cls);
-    if (lack > 0.5 && free > 0) picks.push({ cls, tier, v: lack / Math.max(1, want[cls] * cap) + 1 });
+    if (lack > 0.5 && free > 0 && count(cls) < (limit[cls] ?? Infinity)) picks.push({ cls, tier, v: lack / Math.max(1, want[cls] * cap) + 1 });
     else if (old) picks.push({ cls, tier, v: (tier - old.tier) * want[cls], scrap: old });
   }
   if (!picks.length) return;

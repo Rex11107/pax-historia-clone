@@ -5,8 +5,8 @@ Aggiornato al 29 dicembre 2026: fase C finita, **fase D iniziata dal mare**. Si 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.110 (guerra per mare: #56).
-- **Prossimo**: D1, passo 4 — equilibrio delle marine 1881-1914 con fonti → [`blocchi/D1-mare.md`](blocchi/D1-mare.md). Le alleanze incompatibili (Triplice) stanno in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md), per scelta del giocatore
+- **Ultima release**: v0.1.111 (blocco navale e corsa: #57); la successiva porta l'equilibrio delle flotte.
+- **Prossimo**: D1 è finito. Il giocatore sceglie il secondo sistema di [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md); prima di scrivere codice serve la scheda — Opus
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
 
@@ -19,9 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| blocco | `mare/blocco` → `main` | D1 passo 3: blocco navale, corsa, scorte | si unisce col controllo verde |
+| flotte | `mare/equilibrio` → `main` | D1 passo 4: programmi navali storici | si unisce col controllo verde |
 
-Le PR #28-#56 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#57 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
@@ -39,7 +39,7 @@ Il piano completo e le sue ragioni sono in [`docs/corti/PIANO.md`](../corti/PIAN
 | B3 — politica che conta | 05 | `fix/b3-politica` | fatto (#36) — [scheda ed esito](blocchi/B3-politica.md) |
 | B4 — coloniale, passi 1-3 | 00 | `fix/b4-coloniale` | fatto (#37) — [scheda ed esito](blocchi/B4-coloniale.md) |
 | **C — bilanciamento** | 00-05 | un ramo per area | **fatto**: intelligenza (#38), correzioni piccole (#39), guerra (#40), politica (#41), costruzione e ricerca (#42), coloniale prima parte (#43), economia (#48), costi delle opere (#49), coloniale seconda parte (#50), rifornimenti: **finito** — [scheda](blocchi/C-bilanciamento.md) |
-| D — sistemi nuovi | varie | un ramo per sistema | in corso: [D1 mare](blocchi/D1-mare.md), passi 1, 2, 3 e 5 fatti — [scheda](blocchi/D-sistemi-nuovi.md) |
+| D — sistemi nuovi | varie | un ramo per sistema | in corso: [D1 mare](blocchi/D1-mare.md) finito — [scheda](blocchi/D-sistemi-nuovi.md) |
 
 ## Misure di riferimento (dopo C, politica)
 
