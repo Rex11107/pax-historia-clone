@@ -39,7 +39,7 @@ export interface Squadron {
 export interface YardJob {
   id: string;
   /** costruzione */
-  build?: { cls: ShipClass; tier: number };
+  build?: { cls: ShipClass; tier: number; /** divisione vecchia da radiare quando la nuova entra in servizio */ replaces?: string };
   /** lavoro su una divisione in porto */
   refit?: { ship: string; mod: string };
   price: number;
@@ -134,7 +134,7 @@ export function navyCap(w: World, tag: Tag): number {
   return clamp(Math.round(4 + 0.16 * industryOf(w, tag) + 0.6 * ports), was ? was + 2 : 0, MAX_NATION);
 }
 /** Divisioni che ci sono o si stanno costruendo. */
-export const divisionsOf = (w: World, tag: Tag) => { const v = navyOf(w, tag); return v.squadrons.reduce((n, q) => n + q.ships.length, 0) + v.yard.filter((j) => j.build).length; };
+export const divisionsOf = (w: World, tag: Tag) => { const v = navyOf(w, tag); return v.squadrons.reduce((n, q) => n + q.ships.length, 0) + v.yard.filter((j) => j.build && !(j.build.replaces && findShip(v, j.build.replaces))).length; };
 
 /** Divisioni in missione in un mare, comprese le squadre in viaggio verso di esso. */
 export function atSea(w: World, tag: Tag, sea: string, except?: string): number {
@@ -255,22 +255,22 @@ export function scrapShip(w: World, tag: Tag, id: string): string | null {
 
 // --- cantieri ---
 
-export function buildRefusalShip(w: World, tag: Tag, cls: ShipClass, tier: number): string | null {
+export function buildRefusalShip(w: World, tag: Tag, cls: ShipClass, tier: number, replaces?: string): string | null {
   const h = SHIP_CLASSES[cls]?.hulls[tier - 1];
   if (!h) return 'nave sconosciuta';
   if (h.tech && !knows(w, tag, h.tech)) return 'manca la ricerca';
   if (!homeSea(w, tag)) return 'serve un porto nostro sul mare';
   if (navyOf(w, tag).yard.length >= MAX_YARD) return `i cantieri hanno già ${MAX_YARD} lavori`;
   const cap = navyCap(w, tag);
-  if (divisionsOf(w, tag) >= cap) return `i nostri arsenali reggono ${cap} divisioni: radiane una o costruisci porti`;
+  if (!replaces && divisionsOf(w, tag) >= cap) return `i nostri arsenali reggono ${cap} divisioni: radiane una o costruisci porti`;
   return null;
 }
 
-export function buildShip(w: World, tag: Tag, cls: ShipClass, tier: number): string | null {
-  const err = buildRefusalShip(w, tag, cls, tier);
+export function buildShip(w: World, tag: Tag, cls: ShipClass, tier: number, replaces?: string): string | null {
+  const err = buildRefusalShip(w, tag, cls, tier, replaces);
   if (err) return err;
   const v = own(w, tag), h = SHIP_CLASSES[cls].hulls[tier - 1];
-  v.yard.push({ id: `j${++v.seq}`, build: { cls, tier }, price: h.price, paid: 0, weeks: h.weeks });
+  v.yard.push({ id: `j${++v.seq}`, build: { cls, tier, ...(replaces ? { replaces } : {}) }, price: h.price, paid: 0, weeks: h.weeks });
   return null;
 }
 
@@ -368,6 +368,7 @@ function workYards(w: World, tag: Tag, v: NavyState, sink: GameEvent[]) {
       let q = v.squadrons.find((x) => x.sea === home && x.mission === 'porto' && !x.move);
       if (!q) v.squadrons.push((q = { id: `s${++v.seq}`, name: 'Squadra di riserva', sea: home, mission: 'porto', ships: [] }));
       q.ships.push(ship);
+      if (j.build.replaces) scrapShip(w, tag, j.build.replaces);
       emit(w, { type: 'navy', nations: [tag], text: `Entrano in servizio ${shipName(ship)}${player ? `: sono in porto con ${q.name}` : ''}.` }, player || ship.cls === 'corazzata' ? sink : undefined);
     } else {
       const { ship } = findShip(v, j.refit!.ship)!;
@@ -420,6 +421,7 @@ export function admiralty(w: World, tag: Tag, yearly: number) {
     for (const q of v.squadrons) {
       if (q.move || !base.has(q.sea) || (tag === w.state.player && q.mission !== 'porto')) continue;
       for (const x of q.ships) for (const m of REFITS) {
+        if (v.yard.some((j) => j.build?.replaces === x.id)) continue;
         // gli scafi vecchi non valgono la spesa, salvo il cambio di mestiere
         if (!m.role && x.tier < SHIP_CLASSES[x.cls].hulls.length - 1) continue;
         if (m.role && (x.cls !== 'cannoniera' || big)) continue;
@@ -444,7 +446,7 @@ export function admiralty(w: World, tag: Tag, yearly: number) {
     const h = SHIP_CLASSES[cls].hulls[tier - 1];
     if (h.price > yearly * 5) continue; // non si imposta ciò che non si finirà mai
     // si radia la più vecchia di una serie passata; di pari serie si aggiunge soltanto, se c'è posto
-    const old = all.filter((x) => x.cls === cls && x.tier < tier && !jobOf(v, x.id)).sort((a, b) => a.tier - b.tier || (a.id < b.id ? -1 : 1))[0];
+    const old = all.filter((x) => x.cls === cls && x.tier < tier && !jobOf(v, x.id) && !v.yard.some((j) => j.build?.replaces === x.id)).sort((a, b) => a.tier - b.tier || (a.id < b.id ? -1 : 1))[0];
     const lack = want[cls] * cap - count(cls);
     if (lack > 0.5 && free > 0) picks.push({ cls, tier, v: lack / Math.max(1, want[cls] * cap) + 1 });
     else if (old) picks.push({ cls, tier, v: (tier - old.tier) * want[cls], scrap: old });
@@ -452,8 +454,7 @@ export function admiralty(w: World, tag: Tag, yearly: number) {
   if (!picks.length) return;
   picks.sort((a, b) => b.v - a.v || (a.cls < b.cls ? -1 : 1));
   const p = picks[0];
-  if (p.scrap) scrapShip(w, tag, p.scrap.id);
-  buildShip(w, tag, p.cls, p.tier);
+  buildShip(w, tag, p.cls, p.tier, p.scrap?.id);
 }
 
 /** Il giocatore affida i cantieri all'Ammiragliato, o se li riprende. */

@@ -21,7 +21,8 @@ Regole per tutti: deterministico; ancore coloniali 4 semi su 4; turno non oltre 
 
 ## Misure del passo 1
 - Al 1° gennaio 1881 forza navale e costo di ogni nazione sono identici a prima (test).
-- Corazzate policalibro nel 1897, partita senza giocatore: Regno Unito 16, Francia 8. Dominio e compiti si calcolano ma **non
+- Nel 1897, partita senza giocatore: Regno Unito 32 corazzate moderne, 16 delle quali policalibro (fonte: 30 in servizio e 22 in riserva), Francia 22. Dominio e compiti si calcolano ma **non
   hanno ancora effetto** sulla guerra.
-- Difetti noti: l'Italia cresce troppo (forza 86 nel 1899, costo 193 milioni) e il Giappone troppo poco: passo 4. Parte delle flotte del 1881 è stimata
+- Traguardi storici: tengono su 4 semi; il Sudan nel seme `c` cade a febbraio 1897, due mesi prima della fascia aprile-settembre.
+- Difetti noti: l'Italia cresce troppo (forza 96 nel 1899, costo 244 milioni), la Francia arriva a 100 e il Giappone cresce troppo poco: passo 4. Parte delle flotte del 1881 è stimata
   (`[~]` in `navy1881.ts`). I salvataggi vecchi ripartono dalla flotta del 1881. Una nazione annessa perde le navi.
