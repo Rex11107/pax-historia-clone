@@ -1,1 +1,17 @@
-[]
+[
+{"nome": "terra mancante: Gran Desierto de Altar", "box": [-111.32, 30.38, -110.72, 30.98]},
+{"nome": "terra mancante: Bassa California del Sud", "box": [-110.16, 23.6, -109.56, 24.2]},
+{"nome": "terra mancante: Nord del Madagascar", "box": [49.12, -14.2, 49.72, -13.6]},
+{"nome": "terra mancante: Costa di Caravelí e Chala", "box": [-73.03, -16.35, -72.43, -15.75]},
+{"nome": "terra mancante: Costa di Mucuri", "box": [-40.01, -17.16, -39.41, -16.56]},
+{"nome": "terra mancante: Tokar e Aqiq", "box": [36.87, 17.8, 37.47, 18.4]},
+{"nome": "terra mancante: Laguna di Tamiahua", "box": [-98.22, 20.94, -97.62, 21.54]},
+{"nome": "terra mancante: Campo di ghiaccio patagonico", "box": [-74.43, -50.39, -73.83, -49.79]},
+{"nome": "terra mancante: Costa di Kosŏng", "box": [127.09, 38.31, 127.69, 38.91]},
+{"nome": "terra mancante: Taipei e Keelung", "box": [120.95, 24.53, 121.55, 25.13]},
+{"nome": "terra mancante: Costa del Corentyne", "box": [-57.99, 2.92, -57.39, 3.52]},
+{"nome": "terra mancante: Chonburi", "box": [101.71, 12.34, 102.31, 12.94]},
+{"nome": "terra mancante: Suai", "box": [125.01, -9.29, 125.61, -8.69]},
+{"nome": "terra mancante: Axel Heiberg (nord)", "box": [-83.69, 79.48, -83.09, 80.08]},
+{"nome": "terra mancante: Clyde (Baffin)", "box": [-76.56, 69.57, -75.96, 70.17]}
+]

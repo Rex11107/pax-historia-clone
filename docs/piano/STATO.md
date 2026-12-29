@@ -5,8 +5,8 @@ Aggiornato al 28 dicembre 2026, dopo la i rifornimenti (`bil/rifornimenti`): **l
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.104 (campagne coloniali: #50).
-- **Prossimo**: **fase D — sistemi nuovi** → [`blocchi/D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md): prima si sceglie col giocatore da quale sistema partire. Le alleanze incompatibili (Triplice) stanno lì, per scelta del giocatore.
+- **Ultima release**: v0.1.105 (rifornimenti: #51).
+- **Prossimo**: **fase D — sistemi nuovi** → [`blocchi/D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md): il giocatore ha scelto il **mare**; la scheda D1 aspetta la sua approvazione. Le alleanze incompatibili (Triplice) stanno lì, per scelta del giocatore.
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
 
@@ -19,9 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| rifornimenti | `bil/rifornimenti` → `main` | fase C: rifornimento per chilometri e terreno | unire |
+| mappa | `fix/mappa-altar` → `main` | quindici tratti di costa mancanti (segnalazione del giocatore: Messico-Stati Uniti) | unire; dopo l'unione `node scripts/map/check-blocco.mjs --aggiorna` |
 
-Le PR #28-#50 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#51 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
@@ -49,7 +49,7 @@ Servono a capire se un blocco ha rotto o rallentato qualcosa.
 
 | misura | valore |
 |---|---|
-| test | 212 in 23 file, tutti verdi |
+| test | 213 in 23 file, tutti verdi |
 | determinismo | 260 turni identici |
 | invarianti (`--fasi --caos` compreso) | 0 violazioni |
 | turno medio nel rapporto 1881-1899 | 168 ms contro 159 di `main` sulla stessa macchina (rifornimenti 71, economia 32, piani 17): assedi e guerre coloniali più lunghe. I tempi assoluti dipendono dalla macchina: per un confronto si misura `main` sulla stessa macchina (`docs/piano/README.md`, sezione 7) |

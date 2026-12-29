@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import * as turf from '@turf/turf';
 import * as topojson from 'topojson-client';
 import { prepareBasins, splitByBasins } from './basins.mjs';
+import { riempiBuchi } from './riempi-buchi.mjs';
 import { buildHistoricalBase } from './historical.mjs';
 import { OASES, CARAVAN_ROUTES } from './map-config.mjs';
 import { applicaRitocchi } from './ritocchi.mjs';
@@ -1738,6 +1739,8 @@ async function main() {
   log(`${tiny.size} province-simbolo (${[...tiny].map((k) => out.provinces[k].name).join(', ')})`);
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  // terra che i bacini costieri perdono (Gran Desierto de Altar, Taipei…): riempi-buchi.mjs
+  riempiBuchi(out, readJSON(path.join(path.dirname(fileURLToPath(import.meta.url)), 'riempimenti.geojson')), log);
   fs.writeFileSync(OUT, JSON.stringify(out));
   // zone di mare e rotte navali sulla mappa appena scritta (non cambiano le province)
   execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'mari.mjs'), OUT], { stdio: 'inherit' });

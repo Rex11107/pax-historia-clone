@@ -117,3 +117,15 @@ describe('Arabia, Persia e Asia centrale', () => {
     for (const n of ['Kabul', 'Herat', 'Kandahar', 'Pavlodar']) expect(byName(n)?.coast, n).toBe(false);
   });
 });
+
+describe('terra mancante (riempimenti.geojson)', () => {
+  it('i luoghi che erano mare sono nella provincia giusta, e Sonora tocca la Bassa California', () => {
+    const w = newGame(MAP, 'ITA', 'buchi');
+    const posti: [string, number, number, string][] = [['Gran Desierto de Altar', -114.0, 31.95, 'Sonora settentrionale'], ['San José del Cabo', -109.75, 23.15, 'La Paz (Baja California)'], ['Ambilobe', 49.05, -13.2, 'Antankara'],
+      ['Chala', -74.2, -15.8, 'Camaná'], ['Mucuri', -39.75, -17.8, 'Caravelas'], ['Tokar', 37.75, 18.42, 'Suakin (sud)'], ['Taipei', 121.52, 25.04, 'Tamsui'], ['Kosŏng', 128.2, 38.7, 'Hoeyang'], ['Chonburi', 101.05, 13.2, 'Chanthaburi']];
+    for (const [n, lon, lat, prov] of posti) { const p = w.map.locate(lon, lat); expect(p === null ? 'mare' : w.map.provinces[p].name, n).toBe(prov); }
+    const id = (n: string) => MAP.provinces.find((p) => p.name === n)!.id;
+    expect(MAP.provinces[id('Sonora settentrionale')].n).toContain(id('Baja California'));
+    expect(MAP.provinces[id('La Paz (Baja California)')].n).toContain(id('Baja California meridionale'));
+  });
+});
