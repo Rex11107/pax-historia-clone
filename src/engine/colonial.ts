@@ -23,7 +23,8 @@ import { politicsOf } from './politics';
 import { placeArmies } from './setup';
 import type { GameEvent, NationState, Tag } from './types';
 import { setSubject, subjectOf } from './vassals';
-import { al, atWar, changeOpinion, clamp, dateOf, di, emit, formatDate, NOBODY, rand, the, The, warsOf, type World, navalOf } from './world';
+import { al, atWar, changeOpinion, clamp, dateOf, di, emit, formatDate, NOBODY, rand, the, The, warsOf, type World } from './world';
+import { navalOf } from './navy';
 import { placeName } from '../scenario/nomiProvince';
 
 export type { ColonialPath, InterestSeed };

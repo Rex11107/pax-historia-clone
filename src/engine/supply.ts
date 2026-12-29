@@ -2,7 +2,8 @@ import { techEffects } from './research';
 import { hasSea, seaKm } from './sea';
 import type { GameEvent, Tag, Terrain, Unit } from './types';
 import { cacheVersion, controlled, industryOf, level, logistics, provinceCapacity } from './construction';
-import { allied, canEnter, clamp, emit, enemiesOf, presence, type World, navalOf } from './world';
+import { allied, canEnter, clamp, emit, enemiesOf, presence, type World } from './world';
+import { navalOf } from './navy';
 import { placeName } from '../scenario/nomiProvince';
 
 /**

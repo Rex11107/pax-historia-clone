@@ -9,7 +9,7 @@ import { laea, nearX } from './map';
 import type { MapData } from './types';
 import { atWar, type World } from './world';
 
-interface Graph {
+export interface Graph {
   n: number;
   adj: { to: number; km: number; canal: number }[][];
   coast: Map<number, number[]>; // provincia → [zona, km, zona, km…]
@@ -18,7 +18,7 @@ interface Graph {
 }
 const graphs = new WeakMap<MapData, Graph | null>();
 
-function graph(w: World): Graph | null {
+export function graph(w: World): Graph | null {
   const data = w.map.data;
   if (graphs.has(data)) return graphs.get(data)!;
   const sea = data.sea;
@@ -39,15 +39,19 @@ function graph(w: World): Graph | null {
 }
 
 /** Canali aperti per una nazione: costruiti e non in mano a un nemico. */
-function canalKey(w: World, g: Graph, nation: string): string {
+export function canalKey(w: World, g: Graph, nation: string): string {
   const s = w.state;
   return w.map.data.sea!.canals.map((c, i) => (s.day >= c.opens && !atWar(s, nation, s.controller[g.canalProvince[i]]) ? '1' : '0')).join('');
 }
 
 /** Distanze in km dal porto `from` a tutte le zone (Dijkstra con un mucchio binario). */
 function fromPort(w: World, g: Graph, nation: string, from: number) {
-  const key = canalKey(w, g, nation);
-  const ck = `${from}|${key}`;
+  return distances(g, canalKey(w, g, nation), `${from}`, g.coast.get(from) ?? []);
+}
+
+/** Distanze da uno o più punti di partenza (`start` = [zona, km, …]) a tutte le zone, coi canali aperti di `key`. */
+export function distances(g: Graph, key: string, id: string, start: number[]) {
+  const ck = `${id}|${key}`;
   const hit = g.cache.get(ck);
   if (hit) return hit;
   const dist = new Float64Array(g.n).fill(Infinity), prev = new Int32Array(g.n).fill(-1);
@@ -74,7 +78,6 @@ function fromPort(w: World, g: Graph, nation: string, from: number) {
     }
     return top;
   };
-  const start = g.coast.get(from) ?? [];
   for (let i = 0; i < start.length; i += 2) if (start[i + 1] < dist[start[i]]) { dist[start[i]] = start[i + 1]; push(start[i + 1], start[i]); }
   while (heap.length) {
     const [d, z] = pop();

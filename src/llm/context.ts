@@ -22,7 +22,8 @@ export function subjectSummary(w: World, tag: Tag): string {
 }
 const works = (w: World, id: number) => { const l = buildings(w)[id]; return (Object.keys(l) as BuildingId[]).filter((b) => l[b]).map((b) => `${BUILDINGS[b].label} ${l[b]}`).join(', '); };
 import type { Tag } from '../engine/types';
-import { atWar, enemiesOf, formatDate, nationName, navalOf, opinion, warsOf, type World } from '../engine/world';
+import { atWar, enemiesOf, formatDate, nationName, opinion, warsOf, type World } from '../engine/world';
+import { navalOf, navySummary } from '../engine/navy';
 import { placeName } from '../scenario/nomiProvince';
 
 const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
@@ -99,6 +100,7 @@ export function worldDigest(w: World): string {
   const b = n.lastBudget;
   lines.push(`INTERNO: tesoro ${Math.round(n.treasury)} M, debito ${Math.round(n.debt)} M${controlOf(w, me) ? ' (sotto il controllo dei creditori)' : ''}${b ? `, saldo settimanale ${b.net >= 0 ? '+' : ''}${b.net.toFixed(1)} M` : ''}, riserva ${k(n.manpower)} uomini, stabilità ${Math.round(n.stability)}/100, stanchezza di guerra ${Math.round(n.warExhaustion)}/100, ferrovie ${Math.round(n.rail)}/100.`);
   lines.push(`POLITICHE: ${POLICY_EFFECTS.tax[pol.tax].label}; ${POLICY_EFFECTS.mobilization[pol.mobilization].label}; ${POLICY_EFFECTS.infrastructure[pol.infrastructure].label}; ${POLICY_EFFECTS.press[pol.press].label}; ${POLICY_EFFECTS.navy[pol.navy].label} (forza navale ${Math.round(navalOf(w, me))}).`);
+  lines.push(`MARINA: ${navySummary(w, me)}. Le squadre si muovono solo dalla scheda Marina, non con le direttive.`);
   lines.push(`RISORSE: ${resourceSummary(w, me)}.`);
   lines.push(`CONTRATTI COMMERCIALI: ${tradeSummary(w, me)}.`);
   { const L = logistics(w, me); const pr = projects(w).filter((x) => x.nation === me); lines.push(`INDUSTRIA E LOGISTICA: industria ${industryOf(w, me)}/100; capacità logistica ${L.capacity} mila uomini per ${L.men} mila in armi (fattore ${L.factor}); cantieri: ${pr.map((x) => `${BUILDINGS[x.type].label} ${x.level} a ${placeName(w.map.provinces[x.province])}`).join(', ') || 'nessuno'}.`); }

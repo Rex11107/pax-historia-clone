@@ -12,6 +12,7 @@ import { BUILDINGS, buildRefusal, priceOf, buildings, cancelProject, canBuildIn,
 import { annex, annexRefusal, declareIndependence, LEVEL_INFO, libertyTarget, loosen, subjectOf, subjects, tighten } from '../engine/vassals';
 import { appoint, cabinetOf, candidates, describeEffects, headMinister, minister, OFFICE_LABEL, OFFICES, type Office } from '../engine/ministers';
 import { ResearchView } from './research-view';
+import { NavyView } from './navy-view';
 import { PeaceView } from './peace-view';
 import { ColonialView } from './colonial-view';
 import { available as colonialAvailable, colonial, interestsOf } from '../engine/colonial';
@@ -22,7 +23,8 @@ import { projectsOf, researchSlots, tech } from '../engine/research';
 import { bondRate, cancelTrade, contractsOf, effectiveResources, freeLots, MAX_LOTS, proposeTradeTreaty, quote, signTrade, tradeTreatyRefusal, type Quote } from '../engine/trade';
 import { assignOrders, occupyDays, planPath } from '../engine/orders';
 import type { Condition, MapData, Order, Policies, Tag, Unit, UnitType } from '../engine/types';
-import { al, atWar, di, enemiesOf, formatDate, nationName, navalOf, opinion, shortName, treatyBetween } from '../engine/world';
+import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, treatyBetween } from '../engine/world';
+import { navalOf } from '../engine/navy';
 import { declareWar } from '../engine/diplomacy';
 import { chatJSON, usage } from '../llm/client';
 import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
@@ -77,6 +79,14 @@ export class App {
     changed: () => app.afterStateChange(),
     rerender: () => app.render(),
   });
+  navy = new NavyView({
+    get world() { return app.game.world; },
+    toast: (m: string) => app.toast(m),
+    changed: () => app.afterStateChange(),
+    rerender: () => app.render(),
+    center: (x: number, y: number) => app.map.centerPoint(x, y),
+  });
+  armyTab: 'terra' | 'mare' = 'terra';
   trade: { mode: 'buy' | 'sell'; res: ResourceId; qty: number } = { mode: 'buy', res: 'carbone', qty: 1 };
 
   constructor(private mapData: MapData, public settings: Settings) { app = this; }
@@ -164,7 +174,7 @@ export class App {
     const body = $('#sheet-body');
     const title = $('#sheet-title');
     const views: Record<Tab, () => [string, Node]> = {
-      army: () => ['Esercito', this.viewArmy()],
+      army: () => [this.armyTab === 'mare' ? 'Marina' : 'Esercito', this.viewForces()],
       diplomacy: () => (this.chatWith ? [nationName(this.game.world, this.chatWith), this.viewChat(this.chatWith)] : ['Diplomazia', this.viewDiplomacy()]),
       government: () => [this.govTitle(), this.viewGovernment()],
       dispatches: () => ['Dispacci', this.viewDispatches()],
@@ -264,6 +274,11 @@ export class App {
   }
 
   // --- viste ---
+  private viewForces(): Node {
+    const go = (t: 'terra' | 'mare', label: string) => h('button', { class: this.armyTab === t ? 'on' : '', onclick: () => { this.armyTab = t; this.navy.squadron = null; this.render(); } }, label);
+    return h('div', null, h('div', { class: 'seg subnav' }, go('terra', 'Esercito'), go('mare', 'Marina')), this.armyTab === 'mare' ? this.navy.view() : this.viewArmy());
+  }
+
   private viewArmy(): Node {
     const w = this.game.world, s = w.state;
     const units = s.units.filter((u) => u.nation === s.player);
@@ -1075,7 +1090,7 @@ function policyEffect(key: keyof Policies, v: string): string {
   if (key === 'tax') parts.push(`entrate ${pct(e.income as number)}`, `stabilità ${signed(e.stability as number)}`);
   if (key === 'mobilization') parts.push(`costo dell'esercito ${pct(e.upkeep as number)}`, `leva ${pct(e.manpower as number)}`, `stabilità ${signed(e.stability as number)}`);
   if (key === 'infrastructure') parts.push(`costo ${Math.round((e.cost as number) * 100)}% delle entrate`, `ferrovie +${e.rail}/settimana`);
-  if (key === 'navy') parts.push(`costo della flotta ${pct(e.cost as number)}${v === 'program' ? ' più le nuove navi' : ''}`, `forza navale ${(e.growth as number) > 0 ? '+' : ''}${String(Math.round((e.growth as number) * 520) / 10).replace('.', ',')} l'anno`);
+  if (key === 'navy') parts.push(v === 'reduced' ? 'navi pronte all\'85%, cantieri senza denaro' : v === 'program' ? 'molto più denaro ai cantieri, finché hanno lavoro' : 'tre decimi della spesa ai cantieri');
   if (key === 'press') parts.push(`stabilità ${signed(e.stability as number)}`, `stanchezza di guerra ${pct(e.exhaustion as number)}`);
   return parts.join(', ').replace(/^(entrate 0%, stabilità 0|costo dell'esercito 0%, leva 0%, stabilità 0|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
 }

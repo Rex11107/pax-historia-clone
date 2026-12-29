@@ -3,7 +3,8 @@ import { colonialWeight, ethnicStability } from './ethnic';
 import { researchCost, techEffects } from './research';
 import { ROMAN, UNIT_LABEL } from './setup';
 import type { Budget, GameEvent, Policies, Tag, UnitType } from './types';
-import { clamp, emit, enemiesOf, hostileUnitsAt, navalOf, rand, warsOf, type World } from './world';
+import { clamp, emit, enemiesOf, hostileUnitsAt, rand, warsOf, type World } from './world';
+import { BUILD_SHARE, fleet1881, fleetUpkeep, navalOf, navyOf, setAside } from './navy';
 import { effectiveResources } from './trade';
 import { govEffects } from './politics';
 import { buildingIncome, industryOf, maintenanceOf, manpowerBonus, recruitDiscount } from './construction';
@@ -36,11 +37,11 @@ export const POLICY_EFFECTS = {
     guided: { stability: 0, exhaustion: 1, label: 'Stampa orientata' },
     censored: { stability: 4, exhaustion: 0.75, label: 'Censura' },
   },
-  // la flotta è una scelta di bilancio (corte 03, capo 12): un programma navale costa e in anni cambia chi arriva via mare
+  // la flotta è una scelta di bilancio (corte 03, capo 12): in economia mezzi equipaggi e scali fermi, col programma più denaro ai cantieri
   navy: {
-    reduced: { cost: 0.75, growth: -0.03, label: 'Flotta in economia' },
-    normal: { cost: 1, growth: 0, label: 'Flotta ordinaria' },
-    program: { cost: 1, growth: 0.06, label: 'Programma navale' },
+    reduced: { cost: 0.75, label: 'Flotta in economia' },
+    normal: { cost: 1, label: 'Flotta ordinaria' },
+    program: { cost: 1, label: 'Programma navale' },
   },
 } as const;
 
@@ -162,17 +163,24 @@ export function budget(w: World, tag: Tag, idx?: ProvinceIndex): Budget {
 }
 
 /**
- * Costo settimanale della flotta: quello del 1881 (o una stima dalla forza navale) per il quadrato della forza di oggi, con le
- * corazzate che rincarano del 2% l'anno; un programma navale aggiunge le nuove costruzioni.
+ * Bilancio settimanale della marina: `keep` mantiene le navi che ci sono, `build` va al fondo delle costruzioni.
+ * Il bilancio del 1881 (o una stima dalla forza navale) vale per la flotta del 1881 e segue il mantenimento di quella di oggi
+ * (classe, serie e aggiornamenti di ogni divisione), con prezzi che rincarano del 2% l'anno. In economia non si costruisce; un
+ * programma navale aggiunge denaro agli scali. A cantieri fermi il fondo si riempie fino a un anno, poi quella parte non si spende.
  */
-export function fleetCost(w: World, tag: Tag): number {
-  const pr = w.profiles[tag];
+export function navyBudget(w: World, tag: Tag): { keep: number; build: number; yearly: number } {
+  const pr = w.profiles[tag], v = navyOf(w, tag);
   const pol = w.state.nations[tag].policies.navy;
-  const now = navalOf(w, tag), was = pr?.naval ?? 0;
-  const base = was > 0 ? (pr!.navyCost ?? 0.03 * was * was * (pr!.fiscal ?? 1)) * (now / was) ** 2 : 0.03 * now * now;
-  const yards = pol === 'program' ? 0.1 + 0.02 * now : 0;
-  return (base / 52) * (1 + (0.02 * w.state.day) / 365.25) * POLICY_EFFECTS.navy[pol].cost + yards;
+  const was = fleet1881(tag).upkeep, now = fleetUpkeep(w, tag);
+  const old = pr?.navyCost ?? 0.03 * (pr?.naval ?? 0) ** 2 * (pr?.fiscal ?? 1);
+  const dear = (1 + (0.02 * w.state.day) / 365.25) / 52;
+  const base = (was > 0 ? old * (now / was) : old + (now * (w.profiles.GBR?.navyCost ?? 270)) / fleet1881('GBR').upkeep) * dear;
+  if (!(was > 0 || now > 0 || v.yard.length || pol === 'program')) return { keep: base * POLICY_EFFECTS.navy[pol].cost, build: 0, yearly: 0 };
+  const share = pol === 'reduced' ? 0 : BUILD_SHARE * base + (pol === 'program' ? 0.1 + 0.02 * navalOf(w, tag) : 0);
+  const idle = !v.yard.length && v.fund >= share * 52;
+  return { keep: base * (1 - BUILD_SHARE) * (pol === 'reduced' ? 0.9 : 1), build: idle ? 0 : share, yearly: share * 52 };
 }
+export const fleetCost = (w: World, tag: Tag): number => { const b = navyBudget(w, tag); return b.keep + b.build; };
 
 /** `own`: le province della nazione, se chi chiama ha già l'indice (fase economica); altrimenti si cercano. */
 export function stabilityTarget(w: World, tag: Tag, own?: number[]): number {
@@ -202,8 +210,7 @@ export function weeklyEconomy(w: World, sink: GameEvent[]) {
     }
     n.manpower += b.manpowerGain;
     n.rail = clamp(n.rail + POLICY_EFFECTS.infrastructure[n.policies.infrastructure].rail + govEffects(w, tag).rail, 0, 100);
-    const sail = POLICY_EFFECTS.navy[n.policies.navy].growth;
-    if (sail) { const before = navalOf(w, tag); n.fleet = clamp(before + sail, 0, 100) - pr.naval; }
+    setAside(w, tag, navyBudget(w, tag).build);
     let pop = 0;
     for (const i of idx.owned.get(tag) ?? []) pop += popAt(w, i) * colonialWeight(w, tag, i);
     pop ||= 1;

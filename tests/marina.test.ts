@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { newGame } from '../src/engine/setup';
+import { fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
+import * as N from '../src/engine/navy';
+import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
+import { migrate, SAVE_VERSION } from '../src/engine/migrate';
+import { knows, research } from '../src/engine/research';
+import { FLEETS_1881, REFITS, SHIP_CLASSES } from '../src/scenario/navy1881';
+import { TECHS } from '../src/scenario/research1881';
+import type { MapData } from '../src/engine/types';
+
+const MAP = JSON.parse(readFileSync('public/data/europe1881.json', 'utf8')) as MapData;
+const learn = (w: ReturnType<typeof newGame>, tag: string, ...ids: string[]) => { research(w).known[tag].push(...ids); };
+const week = (w: ReturnType<typeof newGame>, n: number, money = 0) => { for (let i = 0; i < n; i++) { w.state.day += 7; if (money) N.setAside(w, w.state.player, money); N.weeklyNavy(w, []); } };
+
+describe('i mari', () => {
+  const w = newGame(MAP, 'ITA');
+  it('ogni mare ha acqua, vicini e un nome solo; l\'istmo di Suez divide', () => {
+    const ix = seaIndex(w)!;
+    SEAS.forEach((x, i) => { expect(ix.ofZone.includes(i), x.name).toBe(true); expect(seaNeighbors(w, x.id).length, x.name).toBeGreaterThan(0); });
+    expect(new Set(SEAS.map((x) => x.id)).size).toBe(SEAS.length);
+    expect(seaNeighbors(w, 'levante')).not.toContain('rosso');
+    expect(seaNeighbors(w, 'tirreno')).toEqual(['med_ovest', 'ionio']);
+    // il canale accorcia, una guerra con chi lo tiene obbliga al Capo
+    expect(seaToSea(w, 'ITA', 'levante', 'rosso')).toBeLessThan(2500);
+  });
+});
+
+describe('le marine del 1881', () => {
+  it('scenario coerente: mari, compiti, limiti e ricerche esistono', () => {
+    const w = newGame(MAP, 'ITA');
+    const ids = new Set(TECHS.map((x) => x.id));
+    for (const c of Object.values(SHIP_CLASSES)) for (const h of c.hulls) if (h.tech) expect(ids.has(h.tech), h.tech).toBe(true);
+    for (const m of REFITS) expect(ids.has(m.tech), m.tech).toBe(true);
+    for (const tag of Object.keys(FLEETS_1881)) {
+      expect(w.state.navies![tag], tag).toBeDefined();
+      expect(N.divisionsOf(w, tag)).toBeLessThanOrEqual(N.navyCap(w, tag));
+      for (const q of N.navyOf(w, tag).squadrons) expect(N.orderRefusal(w, tag, q.id, q.sea, q.mission), `${tag} ${q.name}`).toBeNull();
+    }
+  });
+  it('al 1° gennaio la forza navale e il costo sono quelli di prima', () => {
+    const w = newGame(MAP, 'ITA');
+    for (const tag of Object.keys(w.state.nations)) expect(N.navalOf(w, tag), tag).toBeCloseTo(w.profiles[tag].naval, 6);
+    expect(fleetCost(w, 'GBR') * 52).toBeCloseTo(w.profiles.GBR.navyCost!, 0);
+  });
+});
+
+describe('squadre', () => {
+  it('vanno dove si ordina, coi limiti del mare, delle basi e delle navi costiere', () => {
+    const w = newGame(MAP, 'ITA');
+    const [a, b] = N.navyOf(w, 'ITA').squadrons;
+    expect(N.orderSquadron(w, 'ITA', a.id, 'egeo', 'dominio')).toMatch(/guardacoste/);
+    const coast = a.ships.filter(N.isCoastal).map((x) => x.id);
+    expect(N.moveShips(w, 'ITA', coast, null)).toBeNull();
+    expect(N.orderSquadron(w, 'ITA', a.id, 'egeo', 'porto')).toMatch(/porti/);
+    expect(N.orderSquadron(w, 'ITA', a.id, 'egeo', 'dominio')).toBeNull();
+    const days = a.move!.days;
+    expect(days).toBeGreaterThan(2); expect(days).toBeLessThan(20);
+    week(w, Math.ceil(days / 7));
+    expect([a.sea, a.move]).toEqual(['egeo', undefined]);
+    expect(N.seaPowers(w, 'egeo').map((x) => x.tag)).toContain('ITA');
+    // il limite del mare: l'Adriatico regge otto divisioni in missione, in porto ce ne stanno quante si vuole
+    const proto = b.ships.find((x) => x.cls === 'incrociatore')!;
+    for (let i = 0; i < 6; i++) b.ships.push({ ...proto, id: `x${i}` });
+    expect(N.orderRefusal(w, 'ITA', b.id, 'adriatico', 'dominio')).toMatch(/regge 8/);
+    expect(N.orderSquadron(w, 'ITA', b.id, 'adriatico', 'porto')).toBeNull();
+    expect(N.moveShips(w, 'ITA', b.ships.map((x) => x.id), null)).toMatch(/vuota/);
+  });
+  it('la squadra riunita conta metà nel suo mare e metà nei vicini; chi è in porto non conta', () => {
+    const w = newGame(MAP, 'ITA');
+    const q = N.navyOf(w, 'ITA').squadrons[0], p = N.squadronPower(q);
+    const at = (sea: string) => N.seaPowers(w, sea).find((x) => x.tag === 'ITA')?.power ?? 0;
+    expect(at('tirreno')).toBeCloseTo(p / 2, 0);
+    expect(at('ionio')).toBeCloseTo(p / 2, 0);
+    N.orderSquadron(w, 'ITA', q.id, 'tirreno', 'porto');
+    expect(at('tirreno')).toBe(0);
+  });
+});
+
+describe('cantieri', () => {
+  it('una nave nuova chiede ricerca, denaro e tempo, e nasce in porto', () => {
+    const w = newGame(MAP, 'ITA');
+    expect(N.buildShip(w, 'ITA', 'corazzata', 3)).toBe('manca la ricerca');
+    expect(N.buildShip(w, 'ITA', 'corazzata', 2)).toBeNull();
+    const h = SHIP_CLASSES.corazzata.hulls[1], n0 = N.shipsOf(w, 'ITA').length;
+    week(w, h.weeks - 2, 5);
+    expect(N.shipsOf(w, 'ITA').length).toBe(n0);
+    week(w, 4, 5);
+    expect(N.shipsOf(w, 'ITA').length).toBe(n0 + 1);
+    const q = N.navyOf(w, 'ITA').squadrons.find((x) => x.mission === 'porto')!;
+    expect(q.ships[0]).toMatchObject({ cls: 'corazzata', tier: 2 });
+    expect(N.navalOf(w, 'ITA')).toBeGreaterThan(45);
+  });
+  it('gli aggiornamenti si montano solo in porto, solo sullo scafo giusto, e lo scafo non cambia serie', () => {
+    const w = newGame(MAP, 'ITA');
+    learn(w, 'ITA', 'cannoni_navali_rapidi', 'corazza_harvey', 'incrociatore_torpediniere', 'policalibro');
+    const q = N.navyOf(w, 'ITA').squadrons[0];
+    const cor1 = q.ships.find((x) => x.cls === 'corazzata' && x.tier === 1)!, cor2 = q.ships.find((x) => x.tier === 2)!, inc = q.ships.find((x) => x.cls === 'incrociatore')!;
+    expect(N.refitShip(w, 'ITA', cor2.id, 'tiro_rapido')).toMatch(/in porto/);
+    expect(N.orderSquadron(w, 'ITA', q.id, 'tirreno', 'porto')).toBeNull();
+    expect(N.refitShip(w, 'ITA', cor1.id, 'tiro_rapido')).toMatch(/scafo/);
+    expect(N.refitShip(w, 'ITA', cor2.id, 'harvey')).toMatch(/scafo/);
+    const u0 = N.shipUpkeep(cor2), p0 = N.shipPower(cor2);
+    expect(N.refitShip(w, 'ITA', cor2.id, 'tiro_rapido')).toBeNull();
+    expect(N.refitShip(w, 'ITA', inc.id, 'torpediniere')).toBeNull();
+    // chi ha navi in arsenale non salpa
+    expect(N.orderSquadron(w, 'ITA', q.id, 'ionio', 'dominio')).toMatch(/arsenale/);
+    week(w, 60, 3);
+    expect([cor2.tier, cor2.mods, inc.tier]).toEqual([2, ['tiro_rapido'], 1]);
+    expect(N.shipName(inc)).toBe('3 incrociatori torpedinieri');
+    expect(N.shipPower(cor2)).toBeGreaterThan(p0);
+    expect(N.shipUpkeep(cor2)).toBeGreaterThan(u0);
+    expect(N.orderSquadron(w, 'ITA', q.id, 'tirreno', 'dominio')).toBeNull();
+  });
+  it('il tetto della nazione ferma gli ordini, radiare libera il posto e abbassa la spesa', () => {
+    const w = newGame(MAP, 'ITA');
+    const v = N.navyOf(w, 'ITA'), cap = N.navyCap(w, 'ITA');
+    const proto = v.squadrons[1].ships.find((x) => x.cls === 'incrociatore')!;
+    for (let i = 0; N.divisionsOf(w, 'ITA') < cap; i++) v.squadrons[1].ships.push({ ...proto, id: `y${i}` });
+    expect(N.buildShip(w, 'ITA', 'incrociatore', 1)).toMatch(/divisioni/);
+    const c = fleetCost(w, 'ITA');
+    expect(N.scrapShip(w, 'ITA', 'y0')).toBeNull();
+    expect(fleetCost(w, 'ITA')).toBeLessThan(c);
+    expect(N.buildShip(w, 'ITA', 'incrociatore', 1)).toBeNull();
+  });
+  it('a cantieri fermi il fondo si riempie fino a un anno e poi non si paga più', () => {
+    const w = newGame(MAP, 'ITA');
+    for (let i = 0; i < 60; i++) { w.state.day += 7; weeklyEconomy(w, []); N.weeklyNavy(w, []); }
+    const v = N.navyOf(w, 'ITA');
+    expect(v.fund).toBeGreaterThan(10); expect(v.fund).toBeLessThan(20);
+    const idle = fleetCost(w, 'ITA');
+    N.buildShip(w, 'ITA', 'corazzata', 2);
+    expect(fleetCost(w, 'ITA')).toBeGreaterThan(idle * 1.3);
+    setPolicy(w, 'ITA', 'navy', 'reduced');
+    expect(fleetCost(w, 'ITA')).toBeLessThan(idle);
+  });
+  it('l\'IA rinnova la flotta senza passare i limiti', () => {
+    const w = newGame(MAP, 'SMR');
+    for (let i = 0; i < 260; i++) { w.state.day += 7; weeklyEconomy(w, []); N.weeklyNavy(w, []); }
+    for (const [tag, v] of Object.entries(w.state.navies!)) {
+      expect(N.divisionsOf(w, tag), tag).toBeLessThanOrEqual(Math.max(N.navyCap(w, tag), N.fleet1881(tag).count));
+      expect(v.squadrons.length, tag).toBeLessThanOrEqual(N.MAX_SQUADRONS);
+      expect(v.fund, tag).toBeGreaterThanOrEqual(0);
+    }
+    expect(N.shipsOf(w, 'GBR').filter((x) => x.cls === 'corazzata' && x.tier === 2).length).toBeGreaterThan(3);
+  }, 120000);
+});
+
+it('un salvataggio della versione 6 riceve flotte e conoscenze navali di partenza', () => {
+  const w = newGame(MAP, 'ITA');
+  research(w);
+  const old = JSON.parse(JSON.stringify(w.state));
+  old.version = 6; delete old.navies; old.nations.GBR.fleet = 3;
+  const naval = new Set(TECHS.filter((x) => x.cat === 'navale').map((x) => x.id));
+  for (const t of Object.keys(old.research.known)) { old.research.known[t] = old.research.known[t].filter((x: string) => !naval.has(x)); old.research.start[t] = old.research.known[t].length; }
+  const { state } = migrate(old, MAP);
+  expect(state.version).toBe(SAVE_VERSION);
+  expect(state.navies).toEqual(w.state.navies);
+  expect(state.nations.GBR).not.toHaveProperty('fleet');
+  expect(new Set(state.research!.known.ITA)).toEqual(new Set(research(w).known.ITA));
+  expect(state.research!.start).toEqual(research(w).start);
+  expect(knows({ ...w, state }, 'ITA', 'corazze_composte')).toBe(true);
+});

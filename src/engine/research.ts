@@ -36,8 +36,6 @@ const SCI = new Map(SCIENTISTS.map((x) => [x.id, x]));
 export const scientist = (id: string | undefined) => (id ? SCI.get(id) : undefined);
 
 const yearOf = (w: World) => dateOf(w.state.day).getUTCFullYear() + dateOf(w.state.day).getUTCMonth() / 12;
-/** Industria del 1881 (dal profilo): decide solo le conoscenze iniziali. */
-const industry1881 = (w: World, t: Tag) => w.profiles[t]?.industry ?? 20;
 /**
  * Industria di oggi, con ciò che si è costruito o perso: decide ricerche contemporanee, velocità e soglie
  * (corte 04, capo 3). Prima era quella del 1881, e un Giappone che si industrializzava non guadagnava nulla.
@@ -59,19 +57,24 @@ const industry = (w: World, t: Tag) => {
 };
 const indMemo = new WeakMap<object, { key: string; per: Map<Tag, [number, number]> }>();
 
+/** Ciò che una nazione conosce al 1° gennaio 1881, secondo l'industria del suo profilo. */
+export function startKnown(tag: Tag, pr?: { micro?: boolean; industry: number }): string[] {
+  if (pr?.micro || tag === 'NUL') return [];
+  const ind = pr?.industry ?? 20;
+  const k = new Set<string>();
+  // in ordine di data, così i prerequisiti vengono prima
+  const extra = new Set(KNOWN_1881_EXTRA[tag] ?? []);
+  for (const x of [...TECHS].sort((a, b) => a.year - b.year)) if (((x.start !== undefined && ind >= x.start) || extra.has(x.id)) && x.prereq.every((p) => k.has(p))) k.add(x.id);
+  return [...k];
+}
+
 /** Stato della ricerca (al primo uso: ogni nazione conosce ciò che il suo livello industriale del 1881 giustifica). */
 export function research(w: World): ResearchState {
   const s = w.state;
   if (s.research) return s.research;
   const known: Record<Tag, string[]> = {};
   for (const tag of Object.keys(s.nations)) {
-    if (w.profiles[tag]?.micro || tag === 'NUL') { known[tag] = []; continue; }
-    const ind = industry1881(w, tag);
-    const k = new Set<string>();
-    // in ordine di data, così i prerequisiti vengono prima
-    const extra = new Set(KNOWN_1881_EXTRA[tag] ?? []);
-    for (const x of [...TECHS].sort((a, b) => a.year - b.year)) if (((x.start !== undefined && ind >= x.start) || extra.has(x.id)) && x.prereq.every((p) => k.has(p))) k.add(x.id);
-    known[tag] = [...k];
+    known[tag] = startKnown(tag, w.profiles[tag]);
   }
   s.research = { known, projects: [], start: Object.fromEntries(Object.entries(known).map(([t, l]) => [t, l.length])) };
   return s.research;
@@ -189,7 +192,7 @@ export function cancelResearch(w: World, projectId: string, by: Tag): string | n
 // --- collaborazione ---
 
 const RIVALS = (w: World, a: Tag, b: Tag) => w.profiles[a]?.rivals.includes(b) || w.profiles[b]?.rivals.includes(a);
-const CAT_EASE: Record<Category, number> = { medicina: 30, agricoltura: 25, industria: 12, energia: 12, trasporti: 12, militare: -25 };
+const CAT_EASE: Record<Category, number> = { medicina: 30, agricoltura: 25, industria: 12, energia: 12, trasporti: 12, militare: -25, navale: -25 };
 
 /** Valutazione del motore: il partner accetta di collaborare su questa ricerca? Restituisce punteggio e motivo. */
 export function collabScore(w: World, from: Tag, to: Tag, id: string): { score: number; reasons: string[]; refusal: string | null } {
@@ -209,7 +212,7 @@ export function collabScore(w: World, from: Tag, to: Tag, id: string): { score: 
   if (treatyBetween(s, from, to, 'alliance')) { score += 25; reasons.push('alleanza +25'); }
   if (treatyBetween(s, from, to, 'trade')) { score += 8; reasons.push('accordo commerciale +8'); }
   if (RIVALS(w, from, to)) { score -= 40; reasons.push('rivalità −40'); }
-  if (x.cat === 'militare' && !treatyBetween(s, from, to, 'alliance')) { score -= 15; reasons.push('segreto militare senza alleanza −15'); }
+  if ((x.cat === 'militare' || x.cat === 'navale') && !treatyBetween(s, from, to, 'alliance')) { score -= 15; reasons.push('segreto militare senza alleanza −15'); }
   const gain = industry(w, from) - industry(w, to);
   if (gain > 10) { score += 10; reasons.push('ne impareranno molto +10'); }
   const ok = score >= 20;
@@ -333,7 +336,7 @@ function aiResearch(w: World, sink: GameEvent[]) {
     if (rand(s.seed, 'ricerca', tag, s.day) > 0.5) continue;
     const pr = w.profiles[tag];
     const mil = pr.doctrine === 'offensive' || pr.militaryQuality >= 70 || pr.rivals.length >= 2;
-    const weight: Record<Category, number> = { militare: mil ? 1.4 : 1, industria: pr.industry < 50 ? 1.3 : 1.1, energia: 1, trasporti: 1.1, agricoltura: pr.industry < 30 ? 1.2 : 0.8, medicina: 0.9 };
+    const weight: Record<Category, number> = { militare: mil ? 1.4 : 1, navale: 0.2 + pr.naval / 40, industria: pr.industry < 50 ? 1.3 : 1.1, energia: 1, trasporti: 1.1, agricoltura: pr.industry < 30 ? 1.2 : 0.8, medicina: 0.9 };
     const options = TECHS.filter((x) => !researchRefusal(w, tag, x.id)).map((x) => ({ x, v: weight[x.cat] / (1 + 0.6 * yearsAhead(w, x)) / (x.weeks / 30) * (missingInputs(w, [tag], x).length ? 0.5 : 1) * (0.8 + 0.4 * rand(s.seed, x.id, tag, s.day)) }));
     if (!options.length) continue;
     options.sort((a, b) => b.v - a.v);

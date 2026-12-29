@@ -1,3 +1,4 @@
+import { seedNavies } from './navy';
 import { GameMap } from './map';
 import type { GameState, MapData, NationProfile, NationState, Tag, Unit, UnitType } from './types';
 import { NOBODY, rand, type World } from './world';
@@ -102,6 +103,7 @@ export function newGame(mapData: MapData, player: Tag = 'ITA', seed = 'regnum'):
     summary: 'Il 1° gennaio 1881 la compagnia di Ferdinand de Lesseps comincia i lavori del canale attraverso l\'istmo di Panama, provincia degli Stati Uniti di Colombia.',
   });
 
+  seedNavies(state);
   const w: World = { map, profiles, state };
   seedCredit(w);
   updateDeserts(w); // il deserto circondato da un solo stato è suo fin dall'inizio
