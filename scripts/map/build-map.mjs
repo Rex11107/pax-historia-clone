@@ -28,6 +28,7 @@ import * as turf from '@turf/turf';
 import * as topojson from 'topojson-client';
 import { prepareBasins, splitByBasins } from './basins.mjs';
 import { riempiBuchi } from './riempi-buchi.mjs';
+import { spostaConfini } from './sposta-confini.mjs';
 import { buildHistoricalBase } from './historical.mjs';
 import { OASES, CARAVAN_ROUTES } from './map-config.mjs';
 import { applicaRitocchi } from './ritocchi.mjs';
@@ -1741,6 +1742,7 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   // terra che i bacini costieri perdono (Gran Desierto de Altar, Taipei…): riempi-buchi.mjs
   riempiBuchi(out, readJSON(path.join(path.dirname(fileURLToPath(import.meta.url)), 'riempimenti.geojson')), log);
+  spostaConfini(out, log); // la linea Gadsden: sposta-confini.mjs
   fs.writeFileSync(OUT, JSON.stringify(out));
   // zone di mare e rotte navali sulla mappa appena scritta (non cambiano le province)
   execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'mari.mjs'), OUT], { stdio: 'inherit' });

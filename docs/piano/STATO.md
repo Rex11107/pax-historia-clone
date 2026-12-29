@@ -19,9 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| mappa | `fix/mappa-altar` → `main` | quindici tratti di costa mancanti (segnalazione del giocatore: Messico-Stati Uniti) | unire; dopo l'unione `node scripts/map/check-blocco.mjs --aggiorna` |
+| confine | `fix/confine-papagueria` → `main` | confine fra Stati Uniti e Messico sulla linea Gadsden | unire; dopo l'unione `node scripts/map/check-blocco.mjs --aggiorna` |
 
-Le PR #28-#51 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#52 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
