@@ -4,6 +4,7 @@ import { newGame } from '../src/engine/setup';
 import { fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
 import * as N from '../src/engine/navy';
 import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
+import { laea } from '../src/engine/map';
 import { migrate, SAVE_VERSION } from '../src/engine/migrate';
 import { knows, research } from '../src/engine/research';
 import { FLEETS_1881, REFITS, SHIP_CLASSES } from '../src/scenario/navy1881';
@@ -24,6 +25,21 @@ describe('i mari', () => {
     expect(seaNeighbors(w, 'tirreno')).toEqual(['med_ovest', 'ionio']);
     // il canale accorcia, una guerra con chi lo tiene obbliga al Capo
     expect(seaToSea(w, 'ITA', 'levante', 'rosso')).toBeLessThan(2500);
+  });
+});
+
+describe('i mari disegnati sulla mappa (disegna-mari.mts)', () => {
+  const d = JSON.parse(readFileSync('public/data/mari1881.json', 'utf8')) as { ids: string[]; arcs: number[][]; rings: number[][][]; label: number[][] };
+  const arcs = d.arcs.map((a) => { const o = a.slice(); for (let i = 2; i < o.length; i++) o[i] += o[i - 2]; return o; });
+  const rings = d.rings.map((l) => l.map((r) => r.flatMap((x) => { const a = arcs[x >= 0 ? x : ~x], p: number[][] = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return x >= 0 ? p : p.reverse(); })));
+  const find = (x: number, y: number) => rings.findIndex((l) => { let inside = false; for (const r of l) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside; return inside; });
+  it('ogni nome sta nel suo mare e le zone cadono nel mare che dice il motore', () => {
+    expect(d.ids).toEqual(SEAS.map((x) => x.id));
+    d.label.forEach(([x, y], i) => expect(find(x, y), d.ids[i]).toBe(i));
+    const ix = seaIndex(newGame(MAP, 'ITA'))!;
+    let ok = 0, n = 0;
+    MAP.sea!.zones.forEach((z, i) => { if (ix.ofZone[i] < 0) return; const [x, y] = laea(z[0], z[1]); n++; if (find(x, -y) === ix.ofZone[i]) ok++; });
+    expect(ok / n).toBeGreaterThan(0.95); // le differenze sono zone a ridosso di un confine ammorbidito
   });
 });
 

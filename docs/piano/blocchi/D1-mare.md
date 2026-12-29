@@ -15,7 +15,7 @@ secondo classe e tecnologie; **il giocatore sceglie dove mandare le squadre**.
 | 2 | Battaglie navali; dominio del mare su sbarchi, rifornimenti e stretti; l'IA muove le squadre in guerra | prossimo — Opus |
 | 3 | Blocco e corsa: contratti coi neutrali, entrate dei porti, scorte | Opus |
 | 4 | Equilibrio delle marine 1881-1914 con fonti (programma tedesco del 1898, Giappone, Italia) | Sonnet |
-| 5 | Vista «Mare» sulla mappa e pedine navali | Sonnet |
+| 5 | Mari, nomi, colori e squadre sulla mappa (anticipato: chiesto dal giocatore) | **fatto** (`mare/mappa`) |
 
 Regole per tutti: deterministico; ancore coloniali 4 semi su 4; turno non oltre il 10% in più di `main`.
 

@@ -9,6 +9,9 @@ import { composition, ETHNICITIES } from '../engine/ethnic';
 import type { MapData, Unit } from '../engine/types';
 import type { World } from '../engine/world';
 import { placeName } from '../scenario/nomiProvince';
+import { navyOf, seaPowers } from '../engine/navy';
+import { seaName, SEAS } from '../engine/seas';
+import type { Tag } from '../engine/types';
 
 export const INK = '#1f2a33';
 const SEA = '#c4d3d4';
@@ -58,7 +61,13 @@ function smoothPath(path: Path2D, pts: ArrayLike<number>) {
 export interface MapCallbacks {
   onProvince(id: number | null): void;
   onUnit(u: Unit): void;
+  onSea(id: string): void;
 }
+
+/** Un mare con un nome, disegnato (public/data/mari1881.json). */
+interface SeaShape { id: string; path: Path2D; lines: string[]; x: number; y: number; /** km d'acqua libera attorno al nome */ r: number }
+/** Le navi di una nazione in un mare, come le mostra la mappa. */
+interface SeaCounter { tag: Tag; divisions: number; port: boolean }
 
 export class MapView {
   readonly canvas: HTMLCanvasElement;
@@ -109,6 +118,12 @@ export class MapView {
   /** estremita delle piste, cioe le oasi: disegnate come nodi quando lo zoom lo consente */
   private routeEnds: [number, number][] = [];
   private sandPattern: CanvasPattern | null = null;
+  /** mari con un nome: confini, nomi e squadre si vedono sempre; con `showSeas` anche il colore di chi li tiene */
+  showSeas = false;
+  selectedSea: string | null = null;
+  private seas: SeaShape[] = [];
+  private seaLines = new Path2D();
+  private seaInfo: Map<string, { powers: { tag: Tag; power: number }[]; counters: SeaCounter[] }> | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private cb: MapCallbacks) {
     this.canvas = canvas;
@@ -238,6 +253,97 @@ export class MapView {
     } catch { /* il gioco funziona anche senza */ }
   }
 
+  /** Carica i confini dei mari (file separato, facoltativo). */
+  async loadSeas(url: string) {
+    try {
+      const d = await (await fetch(url)).json() as { ids: string[]; arcs: number[][]; seen: number[]; rings: number[][][]; label: [number, number, number][] };
+      const arcs = d.arcs.map((a) => { const o = a.slice(); for (let i = 2; i < o.length; i++) o[i] += o[i - 2]; return o; });
+      this.seaLines = new Path2D();
+      arcs.forEach((a, k) => { if (d.seen[k]) for (let i = 0; i < a.length; i += 2) if (i) this.seaLines.lineTo(a[i], a[i + 1]); else this.seaLines.moveTo(a[i], a[i + 1]); });
+      this.seas = d.ids.map((id, s) => {
+        const path = new Path2D();
+        for (const ring of d.rings[s]) {
+          let first = true;
+          for (const ref of ring) {
+            const a = arcs[ref >= 0 ? ref : ~ref], n = a.length / 2;
+            for (let j = 0; j < n; j++) { const i = (ref >= 0 ? j : n - 1 - j) * 2; if (first) { path.moveTo(a[i], a[i + 1]); first = false; } else path.lineTo(a[i], a[i + 1]); }
+          }
+          path.closePath();
+        }
+        const words = seaName(id).split(' '), lines = [''];
+        for (const x of words) { if (lines[lines.length - 1] && (lines[lines.length - 1] + ' ' + x).length > 14) lines.push(''); lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + x).trim(); }
+        const [x, y, r] = d.label[s];
+        return { id, path, lines, x, y, r };
+      });
+      this.dirty = true;
+    } catch { /* senza i confini restano la terra e le liste della scheda Marina */ }
+  }
+
+  /** Chi tiene ogni mare e quante divisioni vi ha ciascuno (rifatto a ogni `invalidate`). */
+  private seaData() {
+    if (this.seaInfo) return this.seaInfo;
+    const s = this.world.state;
+    this.seaInfo = new Map(SEAS.map((x) => [x.id, { powers: seaPowers(this.world, x.id), counters: [] as SeaCounter[] }]));
+    for (const tag of Object.keys(s.navies ?? {})) for (const q of navyOf(this.world, tag).squadrons) {
+      const l = this.seaInfo.get(q.sea)?.counters;
+      if (!l) continue;
+      const c = l.find((x) => x.tag === tag), port = q.mission === 'porto' && !q.move;
+      if (c) { c.divisions += q.ships.length; c.port &&= port; } else l.push({ tag, divisions: q.ships.length, port });
+    }
+    for (const { counters } of this.seaInfo.values()) counters.sort((a, b) => Number(b.tag === s.player) - Number(a.tag === s.player) || b.divisions - a.divisions || (a.tag < b.tag ? -1 : 1));
+    return this.seaInfo;
+  }
+
+  /** Inquadra un mare nella parte libera dello schermo. `keep` = senza cambiare zoom, e solo se il pannello lo copre. */
+  focusSea(id: string, keep = false) {
+    const m = this.seas.find((x) => x.id === id);
+    if (!m) return;
+    const H = this.canvas.height / this.dpr, target = window.innerWidth < 900 ? H * 0.17 : H / 2;
+    if (keep) { if (window.innerWidth >= 900 || this.worldToScreen(m.x, m.y)[1] < H * 0.28) return; } else this.cam.scale = Math.min(0.3, Math.max(0.05, 75 / m.r));
+    this.cam.x = m.x; this.cam.y = m.y - (target - H / 2) / this.cam.scale;
+    this.dirty = true;
+  }
+
+  /** Nomi dei mari e squadre (coordinate di schermo). */
+  private drawSeas(W: number, H: number) {
+    const ctx = this.ctx, k = this.cam.scale, me = this.world.state.player;
+    const info = this.seaData();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const m of this.seas) {
+      const [x, y] = this.worldToScreen(m.x, m.y);
+      if (x < -120 || y < -60 || x > W + 120 || y > H + 60) continue;
+      const room = m.r * k, chosen = this.selectedSea === m.id;
+      const size = Math.min(19, Math.max(this.showSeas || chosen ? 10 : 0, room * 0.36));
+      const named = size >= 9 && (chosen || room > (this.showSeas ? 15 : 22));
+      let below = y;
+      if (named) {
+        ctx.font = `italic ${chosen ? 700 : 500} ${size}px Alegreya, Georgia, serif`;
+        ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(214,226,227,0.75)'; ctx.fillStyle = 'rgba(28,68,98,0.92)';
+        m.lines.forEach((t, i) => { const ty = y + (i - m.lines.length + 0.5) * size * 0.95; ctx.strokeText(t, x, ty); ctx.fillText(t, x, ty); });
+        below = y + 10;
+      }
+      const all = info.get(m.id)!.counters;
+      const list = (this.showSeas || k > 0.2 ? all : all.filter((c) => c.tag === me)).slice(0, 4);
+      if (!this.showSeas && !named && !list.some((c) => c.tag === me)) continue;
+      list.forEach((c, i) => this.drawFleet(c, x + (i - (list.length - 1) / 2) * 29, below));
+    }
+  }
+
+  /** Una pedina navale: scafo e fumaiolo coi colori della nazione, numero di divisioni; chiara se tutta in porto. */
+  private drawFleet(c: SeaCounter, x: number, y: number) {
+    const ctx = this.ctx, mine = c.tag === this.world.state.player;
+    ctx.globalAlpha = c.port ? 0.6 : 1;
+    ctx.fillStyle = this.world.profiles[c.tag]?.color ?? '#999';
+    ctx.strokeStyle = INK; ctx.lineWidth = mine ? 2 : 1.1; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 13, y); ctx.lineTo(x - 5, y); ctx.lineTo(x - 5, y - 6); ctx.lineTo(x + 1, y - 6); ctx.lineTo(x + 1, y); ctx.lineTo(x + 13, y); ctx.lineTo(x + 9, y + 10); ctx.lineTo(x - 10, y + 10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.font = '700 11px "Alegreya Sans", sans-serif';
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(247,244,234,0.9)'; ctx.fillStyle = INK;
+    ctx.strokeText(String(c.divisions), x, y + 5.5); ctx.fillText(String(c.divisions), x, y + 5.5);
+  }
+
   private reliefPattern(): CanvasPattern {
     if (this.mountainPattern) return this.mountainPattern;
     const c = document.createElement('canvas');
@@ -259,10 +365,11 @@ export class MapView {
     this.sandPattern = this.ctx.createPattern(c, 'repeat')!;
     return this.sandPattern;
   }
-  invalidate() { this.dirty = true; }
+  invalidate() { this.seaInfo = null; this.dirty = true; }
 
   /** Ricalcola confini nazionali ed etichette dopo un cambio di proprietà. */
   refreshPolitical() {
+    this.seaInfo = null;
     const s = this.world.state;
     this.national = new Path2D();
     for (const l of this.lods) l.national = new Path2D();
@@ -384,13 +491,6 @@ export class MapView {
     this.dirty = true;
   }
 
-  /** Inquadra un punto qualsiasi (km, y verso il nord), nella metà di schermo sopra il pannello. */
-  centerPoint(x: number, y: number) {
-    this.cam.scale = Math.min(this.cam.scale, 0.2);
-    this.cam.x = x; this.cam.y = -y + (window.innerWidth < 900 ? window.innerHeight / 5 / this.cam.scale : 0);
-    this.dirty = true;
-  }
-
   /** Inquadra due province nella parte alta dello schermo (sopra il pannello, su telefono). */
   focusBetween(a: number, b: number) {
     const pa = this.world.map.provinces[a].c, pb0 = this.world.map.provinces[b].c;
@@ -457,6 +557,25 @@ export class MapView {
       ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (this.cam.x - off) * k), this.dpr * (H / 2 - this.cam.y * k));
       const vx0 = sx0 - off, vx1 = sx1 - off;
       const visible = (i: number) => !(this.bboxes[i * 4 + 2] < vx0 || this.bboxes[i * 4] > vx1 || this.bboxes[i * 4 + 3] < vy0 || this.bboxes[i * 4 + 1] > vy1);
+
+      // mari: chi li tiene (tratteggiato se un altro gli sta vicino) e i confini
+      if (this.showSeas) for (const m of this.seas) {
+        const [a, b] = this.seaData().get(m.id)!.powers;
+        if (!a) continue;
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = prof[a.tag]?.color ?? '#999'; ctx.fill(m.path);
+        if (b && b.power * 1.5 > a.power) { const pat = this.hatch(prof[b.tag]?.color ?? '#777'); pat.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0])); ctx.fillStyle = pat; ctx.fill(m.path); }
+        ctx.globalAlpha = 1;
+      }
+      const chosen = this.selectedSea ? this.seas.find((m) => m.id === this.selectedSea) : undefined;
+      if (chosen) { ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill(chosen.path); }
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = this.showSeas ? 'rgba(28,68,98,0.75)' : 'rgba(28,68,98,0.5)';
+      ctx.lineWidth = (this.showSeas ? 1.5 : 1.1) / k;
+      ctx.setLineDash([7 / k, 4 / k]);
+      ctx.stroke(this.seaLines);
+      ctx.setLineDash([]);
+      if (chosen) { ctx.strokeStyle = BRASS; ctx.lineWidth = 3 / k; ctx.stroke(chosen.path); }
 
       // costa: alone d'acqua bassa
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -624,6 +743,13 @@ export class MapView {
         for (let i = 0; i < line.length; i += 2) if (i) ctx.lineTo(line[i], line[i + 1]); else ctx.moveTo(line[i], line[i + 1]);
         ctx.stroke();
       }
+      // rotte delle squadre del giocatore, dal mare di partenza a quello d'arrivo
+      for (const q of navyOf(this.world, s.player).squadrons) {
+        const a = this.seas.find((m) => m.id === q.sea), b = q.move && this.seas.find((m) => m.id === q.move!.to);
+        if (!a || !b) continue;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(nearX(b.x, a.x), b.y); ctx.stroke();
+        ctx.fillStyle = 'rgba(31,42,51,0.7)'; ctx.beginPath(); ctx.arc(nearX(b.x, a.x), b.y, 4 / k, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.setLineDash([]);
     }
     // per ultima la cornice (solo a nord e a sud: a est e a ovest la mappa continua)
@@ -637,6 +763,7 @@ export class MapView {
 
     // etichette: nazioni da lontano, province da vicino
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.drawSeas(W, H);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (k < 0.367) {
@@ -894,6 +1021,7 @@ export class MapView {
       if (wx < this.bboxes[i * 4] || wx > this.bboxes[i * 4 + 2] || wy < this.bboxes[i * 4 + 1] || wy > this.bboxes[i * 4 + 3]) continue;
       if (this.hit.isPointInPath(this.paths[i], wx, wy)) { this.cb.onProvince(i); return; }
     }
+    if (!this.previewPick) for (const m of this.seas) if (this.hit.isPointInPath(m.path, wx, wy)) { this.cb.onSea(m.id); return; }
     this.cb.onProvince(null);
   }
 
