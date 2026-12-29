@@ -1,13 +1,12 @@
 {
- "_": "eccezioni accettate dal controllo della mappa (nome della provincia): solo dove la storia o la geografia le giustificano. Papaguería: il Gran Desierto de Altar arriva davvero al golfo di California (Bahía Adair, costa disabitata) e la testa del golfo nella mappa è una linea dritta semplificata",
+ "_": "eccezioni accettate dal controllo della mappa (nome della provincia): solo dove la storia o la geografia le giustificano. Sakalava settentrionali: un resto di costa di 100 km² sulla baia di Ampasindava, saldato agli Antankara quando è stata aggiunta la terra mancante del nord del Madagascar (riempimenti.geojson)",
  "deserto": [
   "Deserto nubiano",
   "Deserto orientale",
   "Registan",
   "Deserto orientale (nord)",
   "Deserto orientale (sud)",
-  "Kyzylkum (est)",
-  "Papaguería"
+  "Kyzylkum (est)"
  ],
  "dentro": [
   "Altopiano di Jos",
@@ -37,7 +36,8 @@
  ],
  "_frontiere": "Registan confina col Pakistan, non ancora in mappa: la sua \"costa\" è una frontiera provvisoria",
  "exclave": [
-  "Aleutine orientali"
+  "Aleutine orientali",
+  "Sakalava settentrionali"
  ],
  "piste": [
   "Gadames – Nalut",
