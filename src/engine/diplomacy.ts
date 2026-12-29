@@ -1,3 +1,4 @@
+import { updateBlocks } from './naval-war';
 import { aiMobilize } from './economy';
 import { transfer } from './ledger';
 import { geoKm } from './map';
@@ -85,6 +86,7 @@ export function declareWar(w: World, a: Tag, b: Tag, reason: string, sink?: Game
     s.situations.push({ id: war.id, title: war.name, startDay: s.day, nations: [a, ...defenders], summary: `Guerra in corso: ${the(w, a)} contro ${defenders.map((d) => the(w, d)).join(', ')}.` });
   }
   for (const t of [a, ...defenders]) if (t !== s.player) aiMobilize(w, t);
+  updateBlocks(w, sink); // chi domina già un mare lo chiude subito
   return null;
 }
 

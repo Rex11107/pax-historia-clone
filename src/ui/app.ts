@@ -12,6 +12,8 @@ import { BUILDINGS, buildRefusal, priceOf, buildings, cancelProject, canBuildIn,
 import { annex, annexRefusal, declareIndependence, LEVEL_INFO, libertyTarget, loosen, subjectOf, subjects, tighten } from '../engine/vassals';
 import { appoint, cabinetOf, candidates, describeEffects, headMinister, minister, OFFICE_LABEL, OFFICES, type Office } from '../engine/ministers';
 import { ResearchView } from './research-view';
+import { riskySeas } from '../engine/naval-war';
+import { seaName } from '../engine/seas';
 import { NavyView } from './navy-view';
 import { PeaceView } from './peace-view';
 import { ColonialView } from './colonial-view';
@@ -292,8 +294,8 @@ export class App {
     this.tab = 'unit';
     this.openSheet();
     this.render();
-    if (!plan) this.toast(`${placeName(this.game.world.map.provinces[id])} non è raggiungibile: territorio neutrale o nessun collegamento.`);
-    else if (plan.sea) { const pv = this.game.world.map.provinces; this.toast(`Via mare: imbarco a ${placeName(pv[plan.sea.from])}, sbarco a ${placeName(pv[plan.sea.to])}${plan.sea.via ? `, via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di navigazione).`); }
+    if (!plan) this.toast(`${placeName(this.game.world.map.provinces[id])} non è raggiungibile: ${this.game.state.seaBlocks?.[u.nation] ? 'il nemico domina il mare, ' : ''}territorio neutrale o nessun collegamento.`);
+    else if (plan.sea) { const pv = this.game.world.map.provinces; this.toast(`Via mare: imbarco a ${placeName(pv[plan.sea.from])}, sbarco a ${placeName(pv[plan.sea.to])}${plan.sea.via ? `, via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di navigazione).`);  const risk = riskySeas(this.game.world, u, plan.sea.seas); if (risk.length) this.toast(`Attenzione, rotta contesa: ${risk.map(seaName).join(', ')}. I trasporti possono essere attaccati.`); }
   }
 
   // --- viste ---

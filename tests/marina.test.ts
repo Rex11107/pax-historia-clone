@@ -5,6 +5,8 @@ import { fleetCost, setPolicy, weeklyEconomy } from '../src/engine/economy';
 import * as N from '../src/engine/navy';
 import { seaIndex, seaNeighbors, SEAS, seaToSea } from '../src/engine/seas';
 import { laea } from '../src/engine/map';
+import { seaStatus, straitClosed, updateBlocks, weeklyNavalWar } from '../src/engine/naval-war';
+import { planPath } from '../src/engine/orders';
 import { migrate, SAVE_VERSION } from '../src/engine/migrate';
 import { knows, research } from '../src/engine/research';
 import { FLEETS_1881, REFITS, SHIP_CLASSES } from '../src/scenario/navy1881';
@@ -161,6 +163,57 @@ describe('cantieri', () => {
     }
     expect(N.shipsOf(w, 'GBR').filter((x) => x.cls === 'corazzata' && x.tier === 2).length).toBeGreaterThan(3);
   }, 120000);
+});
+
+describe('guerra per mare', () => {
+  const at = (w: ReturnType<typeof newGame>, lon: number, lat: number) => w.map.locate(lon, lat)!;
+  // una guerra sola: quella del Pacifico, in corso nel 1881, chiude già il mare del Perù a chi combatte il Cile
+  const war = (w: ReturnType<typeof newGame>, a: string, b: string) => { w.state.wars = []; w.state.wars.push({ id: 'wx', name: 'prova', attackers: [a], defenders: [b], startDay: w.state.day, casualties: {} }); };
+  it('un mare nemico chiude sbarchi e stretti, la pace li riapre', () => {
+    const w = newGame(MAP, 'SMR');
+    const u = w.state.units.find((x) => x.nation === 'FRA' && x.type === 'infantry')!;
+    u.location = at(w, 1.86, 50.9); // Calais
+    const dover = w.map.adj[u.location].find((e) => e.strait && w.state.owner[e.to] === 'GBR')!.to;
+    war(w, 'FRA', 'GBR');
+    updateBlocks(w);
+    // la Royal Navy nella Manica: i francesi via, i britannici in dominio
+    for (const q of N.navyOf(w, 'FRA').squadrons) q.mission = 'porto';
+    N.navyOf(w, 'GBR').squadrons.find((q) => q.name === 'Home Reserve')!.mission = 'dominio';
+    updateBlocks(w);
+    expect(w.state.seaBlocks!.FRA).toEqual(expect.arrayContaining(['nord', 'manica']));
+    expect([seaStatus(w, 'FRA', 'manica'), seaStatus(w, 'GBR', 'manica')]).toEqual(['nemico', 'libero']); // i francesi sono in porto
+    expect(straitClosed(w, 'FRA', u.location, dover)).toBe(true);
+    // resta solo il giro largo, per i mari che la Royal Navy non chiude: mai lo stretto, mai la Manica
+    const plan = planPath(w, u, dover, true);
+    if (plan) { expect(plan.path[0]).not.toBe(dover); expect(plan.sea!.seas).not.toContain('manica'); expect(plan.sea!.seas).not.toContain('nord'); }
+    w.state.wars = [];
+    updateBlocks(w);
+    expect(w.state.seaBlocks).toBeUndefined();
+  });
+  it('le squadre nemiche si scontrano, chi perde rientra, la forza cala e non risorge', () => {
+    const w = newGame(MAP, 'SMR');
+    war(w, 'ITA', 'FRA');
+    const it = N.navyOf(w, 'ITA').squadrons[0], fr = N.navyOf(w, 'FRA').squadrons[0];
+    const p0 = N.fleetPower(w, 'ITA') + N.fleetPower(w, 'FRA');
+    let battle = '';
+    for (let i = 0; i < 40 && !battle; i++) {
+      Object.assign(it, { sea: 'tirreno', mission: 'dominio' }); Object.assign(fr, { sea: 'tirreno', mission: 'dominio' }); delete it.move; delete fr.move;
+      const sink: { type: string; text: string }[] = [];
+      w.state.turn++; w.state.day += 7;
+      weeklyNavalWar(w, sink as never);
+      battle = sink.find((e) => e.type === 'naval_battle')?.text ?? '';
+    }
+    expect(battle).toMatch(/nel Mar Tirreno/);
+    expect(N.fleetPower(w, 'ITA') + N.fleetPower(w, 'FRA')).toBeLessThan(p0 * 0.95);
+    expect([it.mission, fr.mission]).toContain('porto');
+  });
+  it('contro chi non ha una flotta i mari restano aperti e le squadre dove sono', () => {
+    const w = newGame(MAP, 'SMR');
+    war(w, 'FRA', 'TUN');
+    weeklyNavalWar(w, []);
+    expect(w.state.seaBlocks?.FRA).toBeUndefined();
+    expect(N.navyOf(w, 'FRA').squadrons.every((q) => !q.station)).toBe(true);
+  });
 });
 
 it('un salvataggio della versione 6 riceve flotte e conoscenze navali di partenza', () => {

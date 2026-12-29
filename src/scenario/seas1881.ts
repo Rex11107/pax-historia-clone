@@ -11,7 +11,7 @@ const s = (id: string, name: string, lon: number, lat: number, cap: number): Sea
 export const SEAS: SeaDef[] = [
   s('nord', 'Mare del Nord', 3, 56, 16),
   s('baltico', 'Mar Baltico', 19, 57.5, 12),
-  s('manica', 'La Manica', -2, 50, 12),
+  s('manica', 'Manica', -2, 50, 12),
   s('approcci', 'Mari d\'Irlanda', -11, 51, 12),
   s('norvegia', 'Mar di Norvegia', 5, 66, 12),
   s('barents', 'Mar di Barents', 38, 72, 8),

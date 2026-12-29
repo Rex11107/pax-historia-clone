@@ -11,6 +11,13 @@ const BY_ID = new Map(SEAS.map((x) => [x.id, x]));
 export const seaDef = (id: string): SeaDef | undefined => BY_ID.get(id);
 export const seaName = (id: string) => BY_ID.get(id)?.name ?? id;
 
+/** «nel Mar Tirreno», «nella Manica», «nelle Acque di Gibilterra…» */
+export function seaIn(id: string): string {
+  const n = seaName(id), first = n.split(' ')[0];
+  const art = first === 'Acque' ? 'nelle ' : first === 'Mari' ? 'nei ' : first === 'Costa' ? 'presso la ' : first === 'Manica' ? 'nella ' : /^[AEIOU]/.test(first) ? 'nell\'' : 'nel ';
+  return art + (['Costa', 'Acque', 'Mari'].includes(first) ? n[0].toLowerCase() + n.slice(1) : n);
+}
+
 interface SeaIndex {
   /** zona della mappa → indice del mare in SEAS (−1 = lago o mare chiuso) */
   ofZone: Int16Array;
@@ -49,6 +56,7 @@ export function seaIndex(w: World): SeaIndex | null {
   }
   const res = { ofZone, seed, adj, coast };
   index.set(data, res);
+  g.seaOf = ofZone;
   return res;
 }
 

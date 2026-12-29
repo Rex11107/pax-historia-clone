@@ -2,6 +2,7 @@
 import { fleetCost, navyBudget } from '../engine/economy';
 import * as N from '../engine/navy';
 import { knows, tech } from '../engine/research';
+import { seaStatus, type SeaStatus } from '../engine/naval-war';
 import { seaDef, seaName, seaNeighbors, SEAS } from '../engine/seas';
 import type { Tag } from '../engine/types';
 import { nationName, type World } from '../engine/world';
@@ -18,6 +19,12 @@ interface Host {
 
 const n1 = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const years = (weeks: number) => (weeks < 52 ? `${Math.ceil(weeks)} settimane` : `${n1(weeks / 52)} anni`);
+const STATUS: Record<SeaStatus, string> = { libero: '', nostro: 'nostro', conteso: 'conteso', nemico: 'in mano al nemico' };
+const EFFECT: Record<SeaStatus, string> = {
+  libero: '', nostro: 'Il mare è nostro: truppe e rifornimenti passano sicuri.',
+  conteso: 'Mare conteso: truppe e rifornimenti passano, ma i trasporti possono essere attaccati.',
+  nemico: 'Mare in mano al nemico: niente imbarchi, sbarchi, rifornimenti e stretti. Serve una forza che superi due terzi della sua.',
+};
 const divs = (n: number) => (n === 1 ? '1 divisione' : `${n} divisioni`);
 
 export class NavyView {
@@ -67,6 +74,7 @@ export class NavyView {
       h('button', { class: 'link', onclick: () => { this.sea = null; this.page = 'mari'; this.host.rerender(); } }, '‹ Tutti i mari'),
       h('h3', null, seaName(id)),
       h('p', { class: 'sub' }, `${base.has(id) ? 'Abbiamo una base ⚓' : 'Non abbiamo basi'} · nostre divisioni in missione ${N.atSea(w, me, id)} di ${seaDef(id)!.cap}`),
+      EFFECT[seaStatus(w, me, id)] ? h('p', { class: 'notice' }, EFFECT[seaStatus(w, me, id)]) : null,
       h('h3', null, 'Chi tiene il mare'),
       p.length ? h('ul', { class: 'list plain' }, ...p.slice(0, 5).map((x) => h('li', null, h('div', { class: 'row' }, h('span', null, nationName(w, x.tag)), h('span', { class: 'num' }, Math.round(x.power))), h('div', { class: 'meter' }, h('i', { style: `width:${Math.round((x.power / total) * 100)}%;background:${w.profiles[x.tag]?.color ?? '#999'}` }))))) : h('p', { class: 'muted' }, 'Nessuna squadra in missione.'),
       h('h3', null, 'Nostre squadre'),
@@ -183,9 +191,9 @@ export class NavyView {
       .filter((r) => r.n || base.has(r.x.id) || r.p.some((y) => y.tag === me))
       .sort((a, b) => b.n - a.n || (a.x.name < b.x.name ? -1 : 1));
     return h('div', null,
-      h('p', { class: 'sub' }, 'Sulla mappa ogni mare ha il colore di chi lo tiene, a righe se è conteso; un tocco lo apre. Qui sotto quelli dove abbiamo navi o basi. Il dominio non ferma ancora sbarchi e convogli: arriva col prossimo aggiornamento.'),
+      h('p', { class: 'sub' }, 'Sulla mappa ogni mare ha il colore di chi lo tiene, a righe se è conteso; un tocco lo apre. Qui sotto quelli dove abbiamo navi o basi. In guerra un mare dominato dal nemico è chiuso a truppe, rifornimenti e stretti.'),
       rows.length ? h('ul', { class: 'list' }, ...rows.map(({ x, p, n }) => h('li', { onclick: () => { this.sea = x.id; this.focus(x.id); this.host.rerender(); } },
         h('div', { class: 'row' }, h('b', null, `${x.name}${base.has(x.id) ? ' ⚓' : ''}`), h('span', { class: 'num' }, `${n}/${x.cap}`)),
-        h('div', { class: 'sub' }, p.length ? p.slice(0, 4).map((y) => `${nationName(w, y.tag)} ${Math.round(y.power)}`).join(' · ') : 'nessuna squadra')))) : h('p', { class: 'muted' }, 'Non abbiamo né navi né porti.'));
+        h('div', { class: 'sub' }, STATUS[seaStatus(w, me, x.id)] ? h('b', null, `${STATUS[seaStatus(w, me, x.id)]} · `) : null, p.length ? p.slice(0, 4).map((y) => `${nationName(w, y.tag)} ${Math.round(y.power)}`).join(' · ') : 'nessuna squadra')))) : h('p', { class: 'muted' }, 'Non abbiamo né navi né porti.'));
   }
 }
