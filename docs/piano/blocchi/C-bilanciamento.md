@@ -281,3 +281,34 @@ La guerra coloniale dell'IA è ora una campagna (`src/engine/campaign.ts`, `War.
 invece di due anni e mezzo, perché la ferrovia nel deserto non va costruita. Il Regno Unito annette tutto lo Stato mahdista, Darfur
 compreso (nella storia nel 1916). L'esercito britannico scende da 130.000 a 99.000 uomini nel 1899 e il risparmio sale al 18%: da
 guardare. Stagioni secche, resistenza nei protettorati e interfaccia «Agenda e fronti» restano alla fase D.
+
+## Esito dei resti di guerra: i rifornimenti (ramo `bil/rifornimenti`, 29 dicembre 2026)
+
+Corte 01, punto 9, seconda parte: il rifornimento conta i chilometri e il terreno, non i salti fra province.
+
+| cosa | com'è stato fatto |
+|---|---|
+| distanza | `GameMap.spread` dai depositi (capitale, arsenali, fortezze, nodi ferroviari, porti): deserto e montagna pesano il doppio, le piste una volta e mezza, le ferrovie di casa dividono per 5-13. A 1.500 km di carro non arriva nulla |
+| terre occupate | retrovia, ma i chilometri pesano una volta e mezza e le ferrovie non servono, finché dura l'occupazione. Non c'è un conto alla rovescia di settimane: lo stato della partita non cambia forma |
+| mare | una costa vale solo se una rotta la unisce a casa (Irkutsk, sul Bajkal, faceva da porto); con una marina media si sbarcano viveri e si reimbarcano truppe anche senza porto |
+| patria | collegati ai depositi non si scende sotto 0,65: i rinforzi arrivano |
+| soggetti | chi combatte accanto al signore mangia dai suoi magazzini (gli egiziani morivano di fame a Suakin) |
+| campagne | la linea si allunga col tempo (da 1,5 a 3 volte); il corpo punta sulla capitale; un nemico sfinito che ha perso un settimo dell'obiettivo cede tutto |
+| IA | non attacca dove il rifornimento è sotto 0,4 (0,3 in campagna), salvo per liberare; una potenza annette solo terre di nessuno dei suoi obiettivi |
+
+**Misure** (`guerre.mts`, nuovo, semi `regnum` e `b`; `traguardi.mts`, 4 semi; `main` → ramo):
+
+| indicatore | prima | dopo |
+|---|---|---|
+| Vladivostok, Murzuk, Khartum (Egitto) | 1,00 / 0,96 / 0,89 | circa 0,65 |
+| rifornimento medio in terra nemica, per guerra | 0,50-0,96, quasi sempre oltre 0,75 | 0,39-0,85 |
+| riconquista del Sudan | 5-11 mesi, finita fra ottobre 1896 e agosto 1897 | 13-15 mesi (due semi misurati), finita fra aprile e settembre 1897 (4 semi su 4) |
+| Guerra del Pacifico | gennaio 1882, senza condizioni | ottobre 1881, il Perù cede Tarapacá e Arica |
+| Samori, Congo | 1886-1892, 1885 | 1887-1890, gennaio 1885 - marzo 1886 |
+| turno medio nel rapporto | 117 ms | 109 ms |
+
+**Da guardare**: la Guerra del Pacifico finisce tre mesi prima di `main` (storia: ottobre 1883), perché il Perù si sfinisce; servono armate
+e un fronte (fase D). Le perdite britanniche nel Sudan variano molto (da 4.300 a 31.800). L'esercito britannico scende a 83.000 uomini nel
+1899 (130.000 nel 1881). Il blocco navale dei rifornimenti resta alla fase D, col mare. I pesi sono scelte di gioco, non dati riscontrati.
+
+**La fase C è finita.** Restano aperti i punti rimandati alla fase D.
