@@ -1,3 +1,4 @@
+import { weeklyNavalWar } from './naval-war';
 import { weeklyNavy } from './navy';
 import { aiColonize, aiEndOfTurn, aiPlan } from './ai';
 import { resolveBattles } from './combat';
@@ -42,6 +43,7 @@ export const WEEKLY_PHASES: [string, (w: World, sink: GameEvent[]) => void][] = 
   ['soggetti', weeklySubjects],
   ['ricerca', weeklyResearch],
   ['marina', weeklyNavy],
+  ['guerra navale', weeklyNavalWar],
   ['ia', aiEndOfTurn],
   ['colonie', weeklyColonial],
   ['espansione', aiColonize],

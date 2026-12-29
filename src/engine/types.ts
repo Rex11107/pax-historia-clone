@@ -122,7 +122,7 @@ export interface Movement {
   progress: number; // giorni già percorsi sulla tappa corrente
   legDays: number; // durata della tappa corrente
   /** tratto per mare (sbarco): da un porto proprio a una costa, fuori dai collegamenti di terra */
-  sea?: { from: number; to: number; days: number; pts?: number[]; via?: string[] };
+  sea?: { from: number; to: number; days: number; pts?: number[]; via?: string[]; /** mari attraversati */ seas?: string[] };
 }
 
 export type Condition =
@@ -355,6 +355,8 @@ export interface GameState {
   nextId: number;
   /** le marine (navy.ts): squadre, cantieri, fondo delle costruzioni */
   navies?: Record<Tag, import('./navy').NavyState>;
+  /** mari chiusi a ogni belligerante perché li domina il nemico (naval-war.ts), rifatti ogni settimana */
+  seaBlocks?: Record<Tag, string[]>;
 }
 
 export interface TurnReport {

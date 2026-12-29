@@ -35,6 +35,8 @@ export interface Squadron {
   ships: Ship[];
   /** in viaggio: il mare d'arrivo e i giorni che mancano */
   move?: { to: string; days: number };
+  /** stazione di pace: dove l'IA la rimanda a guerra finita */
+  station?: { sea: string; mission: Mission };
 }
 export interface YardJob {
   id: string;

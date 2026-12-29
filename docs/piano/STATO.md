@@ -6,7 +6,7 @@ Aggiornato al 29 dicembre 2026: fase C finita, **fase D iniziata dal mare**. Si 
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
 - **Ultima release**: v0.1.108 (flotte: #54).
-- **Prossimo**: D1, passo 2 — battaglie navali e dominio del mare su sbarchi, rifornimenti e stretti → [`blocchi/D1-mare.md`](blocchi/D1-mare.md). Le alleanze incompatibili (Triplice) stanno in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md), per scelta del giocatore
+- **Prossimo**: D1, passo 3 — blocco navale, corsa e scorte → [`blocchi/D1-mare.md`](blocchi/D1-mare.md). Le alleanze incompatibili (Triplice) stanno in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md), per scelta del giocatore
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
 
@@ -20,6 +20,7 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
 | mappa dei mari | `mare/mappa` → `main` | D1 passo 5: mari, nomi, colori e squadre sulla mappa | unire |
+| guerra per mare | `mare/battaglie` → `main` (contiene `mare/mappa`) | D1 passo 2: battaglie, mari chiusi, mosse dell'IA | unire dopo la #55 |
 
 Le PR #28-#54 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
@@ -39,7 +40,7 @@ Il piano completo e le sue ragioni sono in [`docs/corti/PIANO.md`](../corti/PIAN
 | B3 — politica che conta | 05 | `fix/b3-politica` | fatto (#36) — [scheda ed esito](blocchi/B3-politica.md) |
 | B4 — coloniale, passi 1-3 | 00 | `fix/b4-coloniale` | fatto (#37) — [scheda ed esito](blocchi/B4-coloniale.md) |
 | **C — bilanciamento** | 00-05 | un ramo per area | **fatto**: intelligenza (#38), correzioni piccole (#39), guerra (#40), politica (#41), costruzione e ricerca (#42), coloniale prima parte (#43), economia (#48), costi delle opere (#49), coloniale seconda parte (#50), rifornimenti: **finito** — [scheda](blocchi/C-bilanciamento.md) |
-| D — sistemi nuovi | varie | un ramo per sistema | in corso: [D1 mare](blocchi/D1-mare.md), passo 1 fatto — [scheda](blocchi/D-sistemi-nuovi.md) |
+| D — sistemi nuovi | varie | un ramo per sistema | in corso: [D1 mare](blocchi/D1-mare.md), passi 1, 2 e 5 fatti — [scheda](blocchi/D-sistemi-nuovi.md) |
 
 ## Misure di riferimento (dopo C, politica)
 

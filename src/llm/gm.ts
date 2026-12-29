@@ -197,13 +197,13 @@ export async function narrate(cfg: LLMConfig, w: World, report: TurnReport, sink
 export function fallbackNarrative(w: World, report: TurnReport): string {
   const me = w.state.player;
   const mine = report.events.filter((e) => e.nations.includes(me) && e.type !== 'contact');
-  const other = report.events.filter((e) => !e.nations.includes(me) && ['war_declared', 'peace', 'treaty_signed', 'battle_ended', 'nation_annexed'].includes(e.type));
+  const other = report.events.filter((e) => !e.nations.includes(me) && ['war_declared', 'peace', 'treaty_signed', 'battle_ended', 'naval_battle', 'nation_annexed'].includes(e.type));
   const list = [...mine, ...other].slice(0, 12).map((e) => `• ${e.text}`);
   return list.length ? list.join('\n') : 'Settimana tranquilla: nessun evento di rilievo.';
 }
 
 export function memorySummaryFallback(w: World, report: TurnReport): string {
-  return report.events.filter((e) => ['war_declared', 'peace', 'battle_ended', 'province_captured', 'treaty_signed', 'treaty_violated'].includes(e.type)).slice(0, 5).map((e) => e.text).join(' ').slice(0, 400) || `Turno ${report.turn} senza fatti rilevanti.`;
+  return report.events.filter((e) => ['war_declared', 'peace', 'battle_ended', 'naval_battle', 'province_captured', 'treaty_signed', 'treaty_violated'].includes(e.type)).slice(0, 5).map((e) => e.text).join(' ').slice(0, 400) || `Turno ${report.turn} senza fatti rilevanti.`;
 }
 
 export function recordMemory(w: World, turn: number, text: string) {

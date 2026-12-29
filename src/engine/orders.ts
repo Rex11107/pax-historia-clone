@@ -8,6 +8,8 @@ import { TERRAIN_SPEED, type Edge } from './map';
 import type { Condition, GameEvent, Order, Unit, UnitType } from './types';
 import { al, allied, atWar, canEnter, clamp, di, emit, hostilePresent, hostileUnitsAt, NOBODY, sameSide, The, type World } from './world';
 import { navalOf } from './navy';
+import { seaName } from './seas';
+import { riskySeas, seasAlong, straitClosed } from './naval-war';
 import { placeName } from '../scenario/nomiProvince';
 
 export const UNIT_STATS: Record<UnitType, { speed: number; attack: number; defense: number }> = {
@@ -44,7 +46,7 @@ export function seaDays(w: World, a: number, b: number, nation = ''): number {
 }
 
 /** Percorso con un tratto per mare: terra fino al porto, nave, terra fino all'obiettivo. */
-function seaPlan(w: World, u: Unit, target: number, attack: boolean): { path: number[]; days: number; sea: { from: number; to: number; days: number; pts?: number[]; via?: string[] } } | null {
+function seaPlan(w: World, u: Unit, target: number, attack: boolean): { path: number[]; days: number; sea: { from: number; to: number; days: number; pts?: number[]; via?: string[]; seas?: string[] } } | null {
   const s = w.state;
   if (navalOf(w, u.nation) < MIN_NAVAL) return null;
   const cost = moveCost(w, u, attack, target);
@@ -72,7 +74,7 @@ function seaPlan(w: World, u: Unit, target: number, attack: boolean): { path: nu
   const route = hasSea(w) ? seaRoute(w, u.nation, best.e, best.l) : null;
   const pts = route ? seaLine(w, best.e, best.l, route.zones) : undefined;
   const via = route ? seaPassages(w, route.zones) : [];
-  return { path: [...a.path, best.l, ...b.path], days: Math.round(best.days * 10) / 10, sea: { from: best.e, to: best.l, days: best.sea, ...(pts ? { pts } : {}), ...(via.length ? { via } : {}) } };
+  return { path: [...a.path, best.l, ...b.path], days: Math.round(best.days * 10) / 10, sea: { from: best.e, to: best.l, days: best.sea, ...(pts ? { pts } : {}), ...(via.length ? { via } : {}), ...(route ? { seas: seasAlong(w, route.zones) } : {}) } };
 }
 /** sulle piste carovaniere si marcia a meno della metà della velocità (acqua, foraggio, guide) */
 const ROUTE_SPEED = 0.4;
@@ -99,7 +101,7 @@ export function legDays(w: World, u: Unit, from: number, e: Edge): number {
 export function moveCost(w: World, u: Unit, attack: boolean, target = -1) {
   const s = w.state;
   return (from: number, e: Edge) => {
-    if (!w.map.passable(e.to) || !canEnter(s, u.nation, e.to)) return Infinity;
+    if (!w.map.passable(e.to) || !canEnter(s, u.nation, e.to) || (e.strait && straitClosed(w, u.nation, from, e.to))) return Infinity;
     let c = legDays(w, u, from, e);
     if (hostilePresent(w, u.nation, e.to)) c = attack || e.to === target ? c * 3 : c * 8;
     return c;
@@ -107,7 +109,7 @@ export function moveCost(w: World, u: Unit, attack: boolean, target = -1) {
 }
 
 /** Percorso per un ordine di movimento. `attack` consente di attraversare province con nemici. */
-export function planPath(w: World, u: Unit, target: number, attack: boolean): { path: number[]; days: number; sea?: { from: number; to: number; days: number; pts?: number[]; via?: string[] } } | null {
+export function planPath(w: World, u: Unit, target: number, attack: boolean): { path: number[]; days: number; sea?: { from: number; to: number; days: number; pts?: number[]; via?: string[]; seas?: string[] } } | null {
   if (target < 0 || target >= w.map.size) return null;
   const res = w.map.shortestPath(u.location, target, moveCost(w, u, attack, target));
   const land = res ? { path: res.path, days: res.cost } : null;
@@ -139,7 +141,7 @@ export function validateOrder(w: World, u: Unit, o: Order): string | null {
   if (!types.includes(o.type)) return `tipo di ordine sconosciuto: ${o.type}`;
   if (o.type === 'move' || o.type === 'attack') {
     if (typeof o.target !== 'number' || !w.map.provinces[o.target]) return `provincia di destinazione inesistente: ${o.target}`;
-    if (!planPath(w, u, o.target, o.type === 'attack')) return `${placeName(w.map.provinces[o.target])} non è raggiungibile per ${u.name} (territorio neutrale o nessun collegamento)`;
+    if (!planPath(w, u, o.target, o.type === 'attack')) return `${placeName(w.map.provinces[o.target])} non è raggiungibile per ${u.name} (${w.state.seaBlocks?.[u.nation] ? 'il nemico domina il mare, ' : ''}territorio neutrale o nessun collegamento)`;
   }
   for (const c of [o.precondition, o.until]) {
     if (!c) continue;
@@ -172,7 +174,7 @@ function startLeg(w: World, u: Unit) {
   const e = w.map.edge(u.location, u.move.path[0]);
   const sea = u.move.sea;
   if (sea && sea.from === u.location && sea.to === u.move.path[0]) { u.move.legDays = sea.days; u.move.progress = 0; return; }
-  if (!e) { u.move = null; return; }
+  if (!e || (e.strait && straitClosed(w, u.nation, u.location, e.to))) { u.move = null; return; }
   u.move.legDays = legDays(w, u, u.location, e);
   u.move.progress = 0;
 }
@@ -280,6 +282,7 @@ export function processUnit(w: World, u: Unit, sink: GameEvent[]) {
       }
       u.move = { path: plan.path, progress: 0, legDays: 1, ...(plan.sea ? { sea: plan.sea } : {}) };
       if (plan.sea && u.nation === w.state.player) emit(w, { type: 'embark', nations: [u.nation], province: plan.sea.from, text: `${u.name} si imbarca a ${placeName(w.map.provinces[plan.sea.from])} per ${placeName(w.map.provinces[plan.sea.to])}${plan.sea.via ? ` via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di mare).` }, sink);
+      if (plan.sea && u.nation === w.state.player) { const risk = riskySeas(w, u, plan.sea.seas); if (risk.length) emit(w, { type: 'embark', nations: [u.nation], province: plan.sea.from, text: `La rotta di ${u.name} passa per mari contesi (${risk.map(seaName).join(', ')}): i trasporti possono essere attaccati.` }, sink); }
       startLeg(w, u);
     }
     advance(w, u, o, sink);

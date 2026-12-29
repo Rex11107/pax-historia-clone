@@ -7,6 +7,7 @@
 // di partenza e stato dei canali, perché lo stesso porto serve a molte unità nello stesso turno.
 import { laea, nearX } from './map';
 import type { MapData } from './types';
+import { seaIndex, SEAS } from './seas';
 import { atWar, type World } from './world';
 
 export interface Graph {
@@ -14,6 +15,8 @@ export interface Graph {
   adj: { to: number; km: number; canal: number }[][];
   coast: Map<number, number[]>; // provincia → [zona, km, zona, km…]
   canalProvince: number[];
+  /** zona → indice del mare con un nome (lo riempie seas.ts) */
+  seaOf?: Int16Array;
   cache: Map<string, { dist: Float64Array; prev: Int32Array }>;
 }
 const graphs = new WeakMap<MapData, Graph | null>();
@@ -44,17 +47,30 @@ export function canalKey(w: World, g: Graph, nation: string): string {
   return w.map.data.sea!.canals.map((c, i) => (s.day >= c.opens && !atWar(s, nation, s.controller[g.canalProvince[i]]) ? '1' : '0')).join('');
 }
 
-/** Distanze in km dal porto `from` a tutte le zone (Dijkstra con un mucchio binario). */
-function fromPort(w: World, g: Graph, nation: string, from: number) {
-  return distances(g, canalKey(w, g, nation), `${from}`, g.coast.get(from) ?? []);
+const shutKeys = new WeakMap<string[], string>();
+/** Chiave delle rotte di truppe e rifornimenti: canali aperti e, dopo la barra, i mari chiusi dal nemico. */
+function routeKey(w: World, g: Graph, nation: string): string {
+  const key = canalKey(w, g, nation), l = w.state.seaBlocks?.[nation];
+  if (!l?.length || !seaIndex(w)) return key;
+  let shut = shutKeys.get(l);
+  if (shut === undefined) shutKeys.set(l, (shut = l.map((x) => SEAS.findIndex((y) => y.id === x)).join(',')));
+  return `${key}|${shut}`;
 }
 
-/** Distanze da uno o più punti di partenza (`start` = [zona, km, …]) a tutte le zone, coi canali aperti di `key`. */
+/** Distanze in km dal porto `from` a tutte le zone (Dijkstra con un mucchio binario). */
+function fromPort(w: World, g: Graph, nation: string, from: number) {
+  return distances(g, routeKey(w, g, nation), `${from}`, g.coast.get(from) ?? []);
+}
+
+/** Distanze da uno o più punti di partenza (`start` = [zona, km, …]) a tutte le zone, coi canali aperti di `key` ed
+ *  evitando i mari chiusi che la chiave elenca dopo la barra. */
 export function distances(g: Graph, key: string, id: string, start: number[]) {
   const ck = `${id}|${key}`;
   const hit = g.cache.get(ck);
   if (hit) return hit;
   const dist = new Float64Array(g.n).fill(Infinity), prev = new Int32Array(g.n).fill(-1);
+  const bar = key.indexOf('|'), shut = bar < 0 || !g.seaOf ? null : new Set(key.slice(bar + 1).split(',').map(Number));
+  const open = (z: number) => !shut || !shut.has(g.seaOf![z]);
   const heap: [number, number][] = [];
   const push = (d: number, z: number) => {
     heap.push([d, z]);
@@ -78,14 +94,14 @@ export function distances(g: Graph, key: string, id: string, start: number[]) {
     }
     return top;
   };
-  for (let i = 0; i < start.length; i += 2) if (start[i + 1] < dist[start[i]]) { dist[start[i]] = start[i + 1]; push(start[i + 1], start[i]); }
+  for (let i = 0; i < start.length; i += 2) if (start[i + 1] < dist[start[i]] && open(start[i])) { dist[start[i]] = start[i + 1]; push(start[i + 1], start[i]); }
   while (heap.length) {
     const [d, z] = pop();
     if (d > dist[z]) continue;
     for (const e of g.adj[z]) {
       if (e.canal >= 0 && key[e.canal] !== '1') continue;
       const nd = d + e.km;
-      if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = z; push(nd, e.to); }
+      if (nd < dist[e.to] && open(e.to)) { dist[e.to] = nd; prev[e.to] = z; push(nd, e.to); }
     }
   }
   if (g.cache.size > 4000) g.cache.clear();

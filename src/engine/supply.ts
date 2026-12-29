@@ -4,6 +4,7 @@ import type { GameEvent, Tag, Terrain, Unit } from './types';
 import { cacheVersion, controlled, industryOf, level, logistics, provinceCapacity } from './construction';
 import { allied, canEnter, clamp, emit, enemiesOf, presence, type World } from './world';
 import { navalOf } from './navy';
+import { straitClosed } from './naval-war';
 import { placeName } from '../scenario/nomiProvince';
 
 /**
@@ -68,6 +69,7 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   // senza un porto si sbarca sulla spiaggia, con le chiatte: il Cile a Pisagua, Ilo e Lurín (1879-81)
   if (naval >= 15 && hasSea(w)) for (const p of controlled(w, tag)) if (w.map.provinces[p].coast && level(w, p, 'porto') < need && !contested(p)) bySea(p, BEACH * range);
   const d = w.map.spread([...from, ...depots], (a, e) => {
+    if (e.strait && straitClosed(w, tag, a, e.to)) return Infinity;
     const k = kind(e.to);
     if (k === 4) return Infinity;
     const c = e.km * TERRAIN_WEIGHT[w.map.provinces[e.to].terrain] * (e.route ? 1.5 : 1);
