@@ -1,12 +1,12 @@
 # Stato del lavoro
 
-Aggiornato al 31 dicembre 2026: fase D, mare (D1), alleanze e crisi (D2), riserva (D3), **agenda e fronti (D4)** fatti. Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
+Aggiornato al 31 dicembre 2026: **fase D finita** (mare, alleanze e crisi, riserva, agenda, chiave cifrata). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
 - **Ultima release**: v0.1.113 (alleanze e crisi: #59); la successiva porta la riserva.
-- **Prossimo**: D5 chiave cifrata (ramo `llm/chiave`), ultimo punto della fase D ([`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md))
+- **Prossimo**: rivedere col giocatore le scelte dei blocchi D2-D5 (sono elencate in ogni scheda), poi i sospesi: ultimo elenco in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md)
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
 
@@ -19,7 +19,7 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| D4 | `ui/agenda` → `main` | agenda e fronti | si unisce col controllo verde, dopo la #60 |
+| D5 | `llm/chiave` → `main` | chiave cifrata, contesto ridotto, spesa | si unisce col controllo verde, dopo la D4 |
 
 Le PR #28-#59 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
@@ -39,7 +39,7 @@ Il piano completo e le sue ragioni sono in [`docs/corti/PIANO.md`](../corti/PIAN
 | B3 — politica che conta | 05 | `fix/b3-politica` | fatto (#36) — [scheda ed esito](blocchi/B3-politica.md) |
 | B4 — coloniale, passi 1-3 | 00 | `fix/b4-coloniale` | fatto (#37) — [scheda ed esito](blocchi/B4-coloniale.md) |
 | **C — bilanciamento** | 00-05 | un ramo per area | **fatto**: intelligenza (#38), correzioni piccole (#39), guerra (#40), politica (#41), costruzione e ricerca (#42), coloniale prima parte (#43), economia (#48), costi delle opere (#49), coloniale seconda parte (#50), rifornimenti: **finito** — [scheda](blocchi/C-bilanciamento.md) |
-| D — sistemi nuovi | varie | un ramo per sistema | in corso: [D1 mare](blocchi/D1-mare.md) finito, [D2 alleanze](blocchi/D2-alleanze.md) e [D3 riserva](blocchi/D3-riserva.md), [D4 agenda](blocchi/D4-agenda.md) fatti — [scheda](blocchi/D-sistemi-nuovi.md) |
+| D — sistemi nuovi | varie | un ramo per sistema | fatta: [D1 mare](blocchi/D1-mare.md) finito, [D2 alleanze](blocchi/D2-alleanze.md) e [D3 riserva](blocchi/D3-riserva.md), [D4 agenda](blocchi/D4-agenda.md), [D5 chiave](blocchi/D5-chiave.md) — [scheda](blocchi/D-sistemi-nuovi.md) |
 
 ## Misure di riferimento (dopo C, politica)
 

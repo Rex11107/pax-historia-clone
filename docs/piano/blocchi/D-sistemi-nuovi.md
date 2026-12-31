@@ -12,3 +12,10 @@ blocchi A e B (mappa del codice, compiti marcati 🟢/🟡/🔴, test, accettazi
 4. **Interfaccia «Agenda e fronti»** e interruttore di partita storica / plausibile / libera, che estende la modalità
    coloniale «storico/libero» esistente. Corti 00 e 10.
 5. **Chiave LLM cifrata sul dispositivo**; contesto del modello ridotto e costo visibile. Corte 09.
+
+## Sospesi dopo la fase D
+- Crisi del luglio 1914 e guerra generale (D2): serve una pace fra coalizioni.
+- L'IA imbarca truppe in un mare che può chiudersi a viaggio iniziato (D1).
+- Date e anni segnati [m] in `diplomacy1881.ts` e `levy1881.ts`: da controllare sulle fonti.
+- Voci minori della corte 06 (garanzie di Svizzera e Lussemburgo, Convenzione di Cipro, Afghanistan) e capacità delle ferrovie (corte 01, 16).
+- Prova a mano sul telefono: chiave cifrata col Keystore, agenda, ultimatum.
