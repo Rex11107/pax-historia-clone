@@ -96,8 +96,3 @@ export function ethnicStability(w: World, tag: Tag, own?: number[]): number {
   // del 1866 furono crisi per Vienna, non sollievi. Prima il guadagno arrivava a +3
   return Math.max(-8, Math.min(0, -d * 40));
 }
-
-/** Breve descrizione per l'interfaccia e il modello. */
-export function compositionText(w: World, p: number): string {
-  return composition(w, p).filter((c) => c.share >= 3).map((c) => `${ethLabel(c.eth)} ${c.share}%`).join(', ');
-}

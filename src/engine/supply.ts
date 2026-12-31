@@ -38,7 +38,10 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   // dall'Egitto, e prima da Alessandria e da Suakin al corpo britannico non arrivava nulla
   const helpers = new Set<Tag>();
   for (const x of s.subjects ?? []) if (x.overlord === tag && x.level !== 'tributario' && s.wars.some((y) => (y.attackers.includes(tag) && y.attackers.includes(x.subject)) || (y.defenders.includes(tag) && y.defenders.includes(x.subject)))) helpers.add(x.subject);
-  const friendly = (p: number) => w.map.passable(p) && (isAllied(s.controller[p]) || helpers.has(s.controller[p])) && !contested(p);
+  const near = new Int8Array(n); // 0 non calcolato, 1 sì, 2 no
+  const friendly = (p: number) => (near[p] || (near[p] = w.map.passable(p) && (isAllied(s.controller[p]) || helpers.has(s.controller[p])) && !contested(p) ? 1 : 2)) === 1;
+  const openTo = new Map<Tag, boolean>(); // si può entrare? dipende solo da chi controlla
+  const enter = (p: number) => { const c = s.controller[p]; let v = openTo.get(c); if (v === undefined) openTo.set(c, (v = canEnter(s, tag, p))); return v; };
   const seeds: number[] = [];
   const cap = s.nations[tag].capital;
   if (s.controller[cap] === tag) seeds.push(cap);
@@ -48,7 +51,9 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   const need = naval >= 30 ? 0 : naval >= 15 ? 1 : 2;
   // anche i porti occupati, con una marina almeno media: il Cile del 1880-83 riforniva per mare da Pisagua, Iquique e
   // Arica l'esercito che occupava Tarapacá e Lima; prima i porti presi al nemico non rifornivano nessuno
-  for (let p = 0; p < n; p++) if (w.map.provinces[p].coast && ((s.controller[p] === tag && (s.owner[p] === tag || naval >= 15)) || (naval >= 30 && helpers.has(s.controller[p]))) && level(w, p, 'porto') >= need) seeds.push(p);
+  // senza soggetti al fianco basta guardare le province nostre
+  const all = helpers.size ? Array.from({ length: n }, (_, p) => p) : controlled(w, tag);
+  for (const p of all) if (w.map.provinces[p].coast && ((s.controller[p] === tag && (s.owner[p] === tag || naval >= 15)) || (naval >= 30 && helpers.has(s.controller[p]))) && level(w, p, 'porto') >= need) seeds.push(p);
   if (!seeds.length) for (let p = 0; p < n; p++) if (s.controller[p] === tag && s.owner[p] === tag) { seeds.push(p); break; }
   // distanza dai depositi in chilometri di carro in pianura: pesano terreno, piste, ferrovie e terra non nostra
   const L = logistics(w, tag).factor;
@@ -60,7 +65,7 @@ export function supplyMap(w: World, tag: Tag, pres = presence(w)): Float32Array 
   const home0 = w.map.hops(seeds, friendly, 200);
   const depots = controlled(w, tag).filter((p) => s.owner[p] === tag && home0[p] >= 0 && (level(w, p, 'bellica') >= 1 || level(w, p, 'fortezza') >= 2 || level(w, p, 'ferrovia') >= 3)).map((p): [number, number] => [p, 0.1 * range]);
   const ok = new Int8Array(n); // 0 non calcolato, 1 nostra, 2 occupata, 3 altrui ma aperta, 4 chiusa
-  const kind = (p: number) => ok[p] || (ok[p] = !w.map.passable(p) ? 4 : friendly(p) ? (isAllied(s.owner[p]) || helpers.has(s.owner[p]) ? 1 : 2) : canEnter(s, tag, p) ? 3 : 4);
+  const kind = (p: number) => ok[p] || (ok[p] = !w.map.passable(p) ? 4 : friendly(p) ? (isAllied(s.owner[p]) || helpers.has(s.owner[p]) ? 1 : 2) : enter(p) ? 3 : 4);
   // le coste lontane si riforniscono con navi che fanno il giro: ogni chilometro di mare pesa poco, ma pesa
   const home = seeds.includes(cap) && w.map.provinces[cap].coast ? cap : seeds.find((p) => w.map.provinces[p].coast);
   const from: [number, number][] = [];
@@ -122,8 +127,14 @@ export function updateSupply(w: World, sink: GameEvent[]) {
   const atPeace = (t: Tag) => !s.wars.some((x) => x.attackers.includes(t) || x.defenders.includes(t));
   for (const t of new Set(s.units.map((u) => u.nation))) if (s.nations[t].policies.mobilization !== 'peace') applyFooting(w, t);
   // troppi uomini in una provincia: la capienza (ferrovie, porti, fortezze, città) non basta
-  const crowd = new Map<string, number>();
-  for (const u of s.units) crowd.set(`${u.nation}:${u.location}`, (crowd.get(`${u.nation}:${u.location}`) ?? 0) + u.strength);
+  const crowd = new Map<Tag, Map<number, number>>(), sites = new Map<Tag, number[]>();
+  for (const u of s.units) {
+    let c = crowd.get(u.nation), l = sites.get(u.nation);
+    if (!c || !l) { crowd.set(u.nation, (c = new Map())); sites.set(u.nation, (l = [])); }
+    c.set(u.location, (c.get(u.location) ?? 0) + u.strength); l.push(u.location);
+  }
+  const where = new Map<Tag, string>(); // le posizioni di ogni esercito, scritte una volta al giorno
+  const siteKey = (t: Tag) => { let k = where.get(t); if (k === undefined) where.set(t, (k = (sites.get(t) ?? []).sort((a, b) => a - b).join(','))); return k; };
   for (const u of s.units) {
     let m = cache.get(u.nation);
     if (!m) {
@@ -133,10 +144,8 @@ export function updateSupply(w: World, sink: GameEvent[]) {
         // esce da una provincia: prima si ricalcolava ogni giorno per ogni belligerante, anche per i trenta Stati
         // indiani al seguito del Regno Unito in una guerra in Africa (corte 02, capo 9). Stesso risultato
         const foes = enemiesOf(s, u.nation);
-        const at: number[] = [];
-        for (const x of s.units) if (foes.has(x.nation)) at.push(x.location);
         const line = s.wars.some((x) => x.campaign?.by === u.nation) ? Math.floor(s.day / 7) : 0; // la linea di una campagna cresce col tempo
-        const wkey = `${key}:${line}:${logistics(w, u.nation).factor}:${industryOf(w, u.nation)}:${at.sort((a, b) => a - b).join(',')}`;
+        const wkey = `${key}:${line}:${logistics(w, u.nation).factor}:${industryOf(w, u.nation)}:${[...foes].map(siteKey).join('|')}`;
         const hit = warCache.get(s)?.get(u.nation);
         if (hit && hit.key === wkey) m = hit.map;
         else {
@@ -147,7 +156,7 @@ export function updateSupply(w: World, sink: GameEvent[]) {
       }
       cache.set(u.nation, m);
     }
-    const men = (crowd.get(`${u.nation}:${u.location}`) ?? 0) / 1000;
+    const men = (crowd.get(u.nation)?.get(u.location) ?? 0) / 1000;
     const capK = provinceCapacity(w, u.location);
     const target = m[u.location] * (men > capK ? Math.max(0.5, capK / men) : 1);
     const before = u.supply;

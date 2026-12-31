@@ -10,7 +10,7 @@ import { techEffects } from './research';
 // migliora un poco le relazioni, in proporzione al peso che ha per l'economia di ciascuno.
 
 import { addTreaty, checkProposal } from './diplomacy';
-import { extraLots, extraLotWeight, industryOf } from './construction';
+import { controlled, extraLots, extraLotWeight, industryOf } from './construction';
 import { colonialWeight } from './ethnic';
 import { nationResources, RESOURCES, resourceValue, type ResourceId } from './resources';
 import type { GameEvent, GameState, Tag } from './types';
@@ -60,7 +60,7 @@ const lotValue = (w: World, tag: Tag, r: ResourceId, ind = industry(w, tag)) => 
 /** Lotti propri (province controllate) di una risorsa. */
 function ownLots(w: World, tag: Tag) {
   const s = w.state;
-  return nationResources(w.map, w.map.resources, s.controller, s.owner, tag, industry(w, tag), (i) => extraLots(w, i), (i) => colonialWeight(w, tag, i), (i, n) => extraLotWeight(w, i, n));
+  return nationResources(w.map.resources, s.controller, s.owner, tag, industry(w, tag), (i) => extraLots(w, i), (i) => colonialWeight(w, tag, i), (i, n) => extraLotWeight(w, i, n), controlled(w, tag));
 }
 
 /** `all` = anche i contratti fermi per un blocco: la merce resta impegnata. */

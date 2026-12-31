@@ -112,8 +112,6 @@ export function endSubjection(w: World, a: Tag, b: Tag) {
 }
 export const subjectOf = (w: World, tag: Tag) => subjects(w).find((x) => x.subject === tag);
 export const subjectsOf = (w: World, tag: Tag) => subjects(w).filter((x) => x.overlord === tag);
-export const isProtectorate = (w: World, tag: Tag) => subjectOf(w, tag)?.level === 'protettorato';
-
 const army = (w: World, t: Tag) => w.state.units.filter((u) => u.nation === t).reduce((a, u) => a + u.strength, 0);
 
 /** Obiettivo del desiderio di indipendenza, con le voci (per l'interfaccia). */

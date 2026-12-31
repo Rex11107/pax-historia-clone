@@ -13,10 +13,12 @@ export interface World {
   _presence?: { day: number; idx: Set<Tag>[] };
 }
 
+const NONE: Set<Tag> = new Set();
 export function presence(w: World): Set<Tag>[] {
   if (w._presence && w._presence.day === w.state.day) return w._presence.idx;
-  const idx: Set<Tag>[] = Array.from({ length: w.map.size }, () => new Set());
-  for (const u of w.state.units) idx[u.location].add(u.nation);
+  // un insieme vuoto condiviso: crearne uno per provincia, più volte al giorno, erano centomila oggetti a turno
+  const idx: Set<Tag>[] = new Array(w.map.size).fill(NONE);
+  for (const u of w.state.units) { const i = u.location; if (idx[i] === NONE) idx[i] = new Set(); idx[i].add(u.nation); }
   w._presence = { day: w.state.day, idx };
   return idx;
 }
@@ -113,10 +115,6 @@ export function canEnter(s: GameState, nation: Tag, province: number): boolean {
   return false;
 }
 
-export function unitsAt(s: GameState, province: number): Unit[] {
-  return s.units.filter((u) => u.location === province && !u.move?.path.length);
-}
-
 export function hostileUnitsAt(s: GameState, nation: Tag, province: number): Unit[] {
   return s.units.filter((u) => u.location === province && atWar(s, nation, u.nation));
 }
@@ -138,13 +136,6 @@ export function changeOpinion(s: GameState, from: Tag, to: Tag, delta: number) {
   const n = s.nations[from];
   if (!n || from === to) return;
   n.opinion[to] = Math.max(-100, Math.min(100, Math.round((n.opinion[to] ?? 0) + delta)));
-}
-
-export function provincesOf(w: World, tag: Tag, by: 'owner' | 'controller' = 'owner'): number[] {
-  const arr = by === 'owner' ? w.state.owner : w.state.controller;
-  const out: number[] = [];
-  for (let i = 0; i < arr.length; i++) if (arr[i] === tag) out.push(i);
-  return out;
 }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

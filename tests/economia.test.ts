@@ -24,8 +24,8 @@ describe('peso coloniale', () => {
     const s = w.state;
     const colony = (i: number) => s.owner[i] === 'GBR' && colonialWeight(w, 'GBR', i) < 1;
     const ind = C.industryOf(w, 'GBR');
-    const full = nationResources(w.map, w.map.resources, s.controller, s.owner, 'GBR', ind, (i) => C.extraLots(w, i));
-    const colonial = nationResources(w.map, w.map.resources, s.controller, s.owner, 'GBR', ind, (i) => C.extraLots(w, i), (i) => (colony(i) ? 1 : 0));
+    const full = nationResources(w.map.resources, s.controller, s.owner, 'GBR', ind, (i) => C.extraLots(w, i));
+    const colonial = nationResources(w.map.resources, s.controller, s.owner, 'GBR', ind, (i) => C.extraLots(w, i), (i) => (colony(i) ? 1 : 0));
     expect(colonial.income).toBeGreaterThan(5);
     // la rendita effettiva perde almeno l'80% della parte coloniale (i contratti del 1881 la spostano di poco)
     const eff = effectiveResources(w, 'GBR');

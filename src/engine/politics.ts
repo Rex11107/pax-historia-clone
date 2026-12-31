@@ -350,7 +350,7 @@ export function crisisOptions(ps: PoliticsState): CrisisOption[] {
 }
 
 /** Scelta del motore (nazioni non giocanti, o giocatore che non decide). */
-export function defaultOption(w: World, tag: Tag, ps: PoliticsState): CrisisOption {
+export function defaultOption(w: World, ps: PoliticsState): CrisisOption {
   if (ps.regime === 'autocracy') {
     const strongest = [...ps.parties].sort((a, b) => b.seats - a.seats)[0];
     return ps.gov.includes(strongest.id) || share(ps, ps.gov, 'seats') > strongest.seats * 0.6 ? 'purge' : 'concede';
@@ -467,7 +467,7 @@ export function weeklyPolitics(w: World, sink: GameEvent[]) {
     const ps = politicsOf(w, tag);
     if (!ps) continue;
     // crisi lasciata aperta dal giocatore: decide il motore
-    if (ps.crisis && (tag !== s.player || s.day - ps.crisis.day >= 7)) resolveCrisis(w, tag, defaultOption(w, tag, ps), sink);
+    if (ps.crisis && (tag !== s.player || s.day - ps.crisis.day >= 7)) resolveCrisis(w, tag, defaultOption(w, ps), sink);
     drift(w, tag, ps);
     // il capo morto o ritirato lascia il posto (corte 05, capo 2), senza crisi: il governo resta, cambia chi lo guida
     if (!leaderActive(w, tag, ps.head)) {

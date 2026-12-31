@@ -112,12 +112,12 @@ let version = 0;
 export const touchBuildings = () => { version++; };
 /** Versione corrente delle cache (cambia a ogni opera finita e a ogni cambio di padrone visto dal turno). */
 export const cacheVersion = () => version;
-const memo = new WeakMap<object, { key: string; per: Map<Tag, { res?: Set<ResourceId>; points?: number; logistics?: ReturnType<typeof computeLogistics>; ind?: number; indTe?: object }>; ctrl?: Map<Tag, number[]> }>();
+const memo = new WeakMap<object, { day: number; id: number; ver: number; trades: number; per: Map<Tag, { res?: Set<ResourceId>; points?: number; logistics?: ReturnType<typeof computeLogistics>; ind?: number; indTe?: object }>; ctrl?: Map<Tag, number[]>; own?: Map<Tag, number[]> }>();
 function memoOf(w: World) {
   const s = w.state;
-  const key = `${s.day}:${s.nextId}:${version}:${(s.trades ?? []).length}`;
+  const trades = s.trades?.length ?? 0;
   let m = memo.get(s);
-  if (!m || m.key !== key) { m = { key, per: new Map() }; memo.set(s, m); }
+  if (!m || m.day !== s.day || m.id !== s.nextId || m.ver !== version || m.trades !== trades) { m = { day: s.day, id: s.nextId, ver: version, trades, per: new Map() }; memo.set(s, m); }
   return m;
 }
 /** Province controllate da una nazione (indice rifatto una volta per chiave di cache, non a ogni nazione). */
@@ -129,6 +129,16 @@ export function controlled(w: World, tag: Tag): number[] {
     for (let i = 0; i < c.length; i++) { let a = m.ctrl.get(c[i]); if (!a) m.ctrl.set(c[i], (a = [])); a.push(i); }
   }
   return m.ctrl.get(tag) ?? [];
+}
+/** Province possedute da una nazione, con lo stesso indice. */
+export function owned(w: World, tag: Tag): number[] {
+  const m = memoOf(w);
+  if (!m.own) {
+    m.own = new Map();
+    const o = w.state.owner;
+    for (let i = 0; i < o.length; i++) { let a = m.own.get(o[i]); if (!a) m.own.set(o[i], (a = [])); a.push(i); }
+  }
+  return m.own.get(tag) ?? [];
 }
 function cache(w: World, tag: Tag) {
   const m = memoOf(w);
@@ -243,7 +253,7 @@ export function extraLotWeight(w: World, p: number, total: number): number {
 export function manpowerBonus(w: World, tag: Tag): number {
   const b = buildings(w);
   let x = 0;
-  for (let p = 0; p < b.length; p++) if (works(w, tag, p) && b[p].agricoltura) x += b[p].agricoltura! * 0.01;
+  for (const p of controlled(w, tag)) if (works(w, tag, p) && b[p].agricoltura) x += b[p].agricoltura! * 0.01;
   return 1 + Math.min(0.15, x);
 }
 export function recruitDiscount(w: World, tag: Tag): number {
@@ -455,6 +465,6 @@ export const UPKEEP: Record<BuildingId, number> = { ferrovia: 0.005, porto: 0.01
 export function maintenanceOf(w: World, tag: Tag): number {
   const b = buildings(w);
   let m = 0;
-  for (let p = 0; p < b.length; p++) if (w.state.owner[p] === tag) for (const [k, l] of Object.entries(b[p]) as [BuildingId, number][]) m += UPKEEP[k] * l;
+  for (const p of owned(w, tag)) { const x = b[p]; for (const k in x) m += UPKEEP[k as BuildingId] * x[k as BuildingId]!; }
   return Math.round(m * 100) / 100;
 }

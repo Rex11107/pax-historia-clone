@@ -87,7 +87,7 @@ export class Game {
         } catch (e) { out.aiError = (e as Error).message; }
       }
       if (!out.narrative) out.narrative = fallbackNarrative(w, report);
-      recordMemory(w, report.turn, summary || memorySummaryFallback(w, report));
+      recordMemory(w, report.turn, summary || memorySummaryFallback(report));
       w.state.dispatches.push({ turn: report.turn, day: report.toDay, text: out.narrative, notes: out.notes || undefined });
       if (w.state.dispatches.length > 30) w.state.dispatches.splice(0, w.state.dispatches.length - 30);
       onPhase('salvataggio');
