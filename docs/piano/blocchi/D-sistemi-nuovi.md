@@ -16,6 +16,7 @@ blocchi A e B (mappa del codice, compiti marcati 🟢/🟡/🔴, test, accettazi
 ## Sospesi dopo la fase D
 - Crisi del luglio 1914 e guerra generale (D2): serve una pace fra coalizioni.
 - L'IA imbarca truppe in un mare che può chiudersi a viaggio iniziato (D1).
-- Date e anni segnati [m] in `diplomacy1881.ts` e `levy1881.ts`: da controllare sulle fonti.
+- Date segnate [m] in `diplomacy1881.ts` (tre trattati, una parte delle crisi, i fatti politici) e ferme stimate [~] in `levy1881.ts`: da
+  controllare sulle fonti.
 - Voci minori della corte 06 (garanzie di Svizzera e Lussemburgo, Convenzione di Cipro, Afghanistan) e capacità delle ferrovie (corte 01, 16).
 - Prova a mano sul telefono: chiave cifrata col Keystore, agenda, ultimatum.

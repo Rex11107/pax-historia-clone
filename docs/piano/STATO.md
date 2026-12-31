@@ -5,7 +5,7 @@ Aggiornato al 31 dicembre 2026: **fase D finita** (mare, alleanze e crisi, riser
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.113 (alleanze e crisi: #59); la successiva porta la riserva.
+- **Ultima release**: v0.1.116 (fase D finita: #59-#62); la successiva porta solo fonti e riserve ricontrollate.
 - **Prossimo**: rivedere col giocatore le scelte dei blocchi D2-D5 (sono elencate in ogni scheda), poi i sospesi: ultimo elenco in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md)
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
@@ -19,9 +19,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 | PR | ramo → base | contenuto | da fare |
 |---|---|---|---|
-| D5 | `llm/chiave` → `main` | chiave cifrata, contesto ridotto, spesa | si unisce col controllo verde, dopo la D4 |
+| dati | `dati/fonti-d2-d3` → `main` | fonti di trattati, crisi e riserve | si unisce col controllo verde |
 
-Le PR #28-#59 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#62 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
