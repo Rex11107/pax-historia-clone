@@ -181,6 +181,8 @@ export interface Treaty {
   startDay: number;
   endDay: number | null;
   violated?: boolean;
+  /** casus foederis di un'alleanza: scatta solo se attacca uno di questi ([] = mai da sola; assente = chiunque) */
+  against?: Tag[];
 }
 
 export interface Battle {
@@ -339,7 +341,9 @@ export interface GameState {
   /** confini smilitarizzati da una pace: niente fortezze fino alla scadenza */
   demilitarized?: { nation: Tag; provinces: number[]; until: number }[];
   /** opzioni della partita (dalle impostazioni) */
-  options?: { peaceMode?: import('./peace').PeaceMode; antiGore?: boolean; colonialMode?: import('./colonial').ColonialMode };
+  options?: { peaceMode?: import('./peace').PeaceMode; antiGore?: boolean; colonialMode?: import('./colonial').ColonialMode; worldMode?: import('./chancery').WorldMode };
+  /** diplomazia del motore: agenda, proposte al giocatore, crisi (assente nei salvataggi vecchi) */
+  chancery?: import('./chancery').ChanceryState;
   /** interessi coloniali, decisioni, colonie e crisi egiziana (assente nei salvataggi vecchi) */
   colonial?: import('./colonial').ColonialState;
   /** sussidi dell'ultimo anno, con la stima che hanno comprato (corte 06, giurato 3.1) */

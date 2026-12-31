@@ -14,6 +14,7 @@ import { subjects } from '../engine/vassals';
 import { researchSummary } from '../engine/research';
 import { compositionText } from '../engine/ethnic';
 import { claimsOn } from '../engine/claims';
+import { worldMode } from '../engine/chancery';
 
 /** Stati soggetti che riguardano una nazione. */
 export function subjectSummary(w: World, tag: Tag): string {
@@ -110,6 +111,7 @@ export function worldDigest(w: World): string {
   const wars = s.wars;
   lines.push(`GUERRE IN CORSO: ${wars.length ? wars.map((x) => `${x.name} [${x.attackers.join(',')} vs ${x.defenders.join(',')}] dal ${formatDate(x.startDay)}`).join('; ') : 'nessuna'}.`);
   const tr = s.treaties.filter((t) => t.a === me || t.b === me);
+  lines.push(`ANDAMENTO DEL MONDO: partita ${worldMode(w)}.`);
   lines.push(`TRATTATI DEL GIOCATORE: ${tr.length ? tr.map((t) => `${TREATY_LABEL[t.type]} con ${t.a === me ? t.b : t.a}`).join('; ') : 'nessuno'}.`);
   lines.push(`ALTRI TRATTATI: ${s.treaties.filter((t) => t.a !== me && t.b !== me).map((t) => `${TREATY_LABEL[t.type]} ${t.a}-${t.b}`).join('; ') || 'nessuno'}.`);
   lines.push(`SITUAZIONI APERTE: ${s.situations.length ? s.situations.map((x) => `[${x.id}] ${x.title}: ${x.summary}`).join(' | ') : 'nessuna'}.`);

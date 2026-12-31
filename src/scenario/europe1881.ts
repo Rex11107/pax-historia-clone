@@ -139,14 +139,15 @@ export const NATIONS: Record<string, P> = {
 };
 
 /** Trattati in vigore al 1° gennaio 1881. */
-export const INITIAL_TREATIES: { type: 'alliance' | 'non_aggression' | 'guarantee'; a: string; b: string; until?: [number, number, number] }[] = [
+export const INITIAL_TREATIES: { type: 'alliance' | 'non_aggression' | 'guarantee'; a: string; b: string; until?: [number, number, number]; against?: string[] }[] = [
   // Duplice Alleanza, firmata a Vienna il 7 ottobre 1879 per cinque anni, poi rinnovata più volte fino al 1918:
   // scade il 7 ottobre 1884 e si rinnova se le due parti si stimano ancora (expireTreaties)
-  { type: 'alliance', a: 'GER', b: 'AUH', until: [1884, 10, 7] },
+  { type: 'alliance', a: 'GER', b: 'AUH', until: [1884, 10, 7], against: ['RUS'] }, // solo contro la Russia (corte 06, capo 3)
   { type: 'guarantee', a: 'GBR', b: 'BEL' }, // Trattato di Londra, 1839
   { type: 'guarantee', a: 'FRA', b: 'BEL' },
   { type: 'guarantee', a: 'GER', b: 'BEL' },
-  { type: 'non_aggression', a: 'GER', b: 'RUS' },
+  { type: 'guarantee', a: 'AUH', b: 'BEL' }, { type: 'guarantee', a: 'RUS', b: 'BEL' }, // le altre due firme di Londra
+  { type: 'non_aggression', a: 'GER', b: 'RUS', until: [1887, 6, 18] }, // poi la controassicurazione (diplomacy1881.ts)
   { type: 'guarantee', a: 'FRA', b: 'MCO' }, // trattato franco-monegasco, 1861
   { type: 'guarantee', a: 'ITA', b: 'SMR' }, // convenzione di amicizia, 1862
   { type: 'guarantee', a: 'AUH', b: 'LIE' }, // unione doganale, 1852

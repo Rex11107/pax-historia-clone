@@ -137,6 +137,8 @@ A fine settimana, in quest'ordine:
 | ia | finanze delle nazioni non giocanti (rimborso del debito, imposte), arruolamenti in guerra, paci fra nazioni non giocanti | `lastBudget` della settimana, stanchezza | casse, debito, politiche, unità, guerre, padroni |
 | colonie | crisi egiziana, interessi completati, decisioni, integrazione e resistenza delle colonie, rivolte, mosse coloniali delle potenze | elezioni e governi della settimana, guerre | stato coloniale, padroni, soggetti, guerre, unità |
 | espansione | gli stati locali mandano spedizioni nelle terre di nessuno confinanti | guerre, unità ferme | ordini delle unità |
+| cancelleria | fatti e trattati dell'epoca, proposte al giocatore, alleanze d'interesse, giudizi che tornano verso la base | trattati, giudizi, stabilità, `chancery` |
+| crisi | ultimatum che scadono (chi cede, si ritira, va in conferenza o in guerra) e crisi nuove | `chancery.crises`, guerre, giudizi, casse per le indennità |
 | trattati | scadono i trattati, spariscono quelli violati | — | trattati |
 | deserti | il deserto passa a chi controlla tutte le terre attorno | padroni definitivi della settimana | padroni dei deserti |
 

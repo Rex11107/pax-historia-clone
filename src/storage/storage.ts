@@ -16,6 +16,8 @@ export interface Settings extends LLMConfig {
   antiGore?: boolean;
   /** interessi coloniali: con date e prerequisiti, o liberi */
   colonialMode?: 'storico' | 'libero';
+  /** agenda storica, plausibile o nessuna (engine/chancery.ts) */
+  worldMode?: 'storica' | 'plausibile' | 'libera';
 }
 
 export async function loadSettings(): Promise<Settings> {

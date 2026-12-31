@@ -6,7 +6,8 @@ import { recruit, setPolicy } from '../engine/economy';
 import { whitePeaceOk } from '../engine/peace';
 import { assignOrders } from '../engine/orders';
 import type { Condition, GameEvent, Order, Policies, Tag, TreatyType, TurnReport, UnitType } from '../engine/types';
-import { atWar, changeOpinion, emit, formatDate, nationName, opinion, treatyBetween, warsOf, type World } from '../engine/world';
+import { worldMode } from '../engine/chancery';
+import { atWar, changeOpinion, dateOf, emit, formatDate, nationName, opinion, treatyBetween, warsOf, type World } from '../engine/world';
 import { chatJSON, type ChatMsg, type LLMConfig } from './client';
 import { nationsBlock, provinceIndex, resolveNation, resolveProvince, worldDigest } from './context';
 import { GM_RULES, NARRATE_TASK, TRANSLATE_TASK } from './prompts';
@@ -128,6 +129,8 @@ export function applyWorldActions(w: World, json: Record<string, unknown>, sink:
       const pa = w.profiles[A], pb = w.profiles[B];
       const situation = s.situations.some((x) => x.nations.includes(A) && x.nations.includes(B));
       const motive = op <= -40 || (pa.rivals.includes(B) && op <= -20) || (situation && pa.major && !pb.major && op <= 10);
+      // nella partita storica le grandi potenze non si combattono fra loro prima del 1914
+      if (worldMode(w) === 'storica' && pa.major && pb.major && B !== me && dateOf(s.day).getUTCFullYear() < 1914) { rejected.push(`${pa.name} e ${pb.name}: nella partita storica le grandi potenze non si dichiarano guerra`); continue; }
       if (!motive) { rejected.push(`${pa.name} non ha motivo di attaccare ${pb.name} (giudizio ${op})`); continue; }
       if (warsOf(s, A).length >= 2) { rejected.push(`${pa.name} è già impegnata in troppe guerre`); continue; }
       if (B === me && op > -50) { rejected.push(`${pa.name} non è abbastanza ostile al giocatore`); continue; }
@@ -197,7 +200,7 @@ export async function narrate(cfg: LLMConfig, w: World, report: TurnReport, sink
 export function fallbackNarrative(w: World, report: TurnReport): string {
   const me = w.state.player;
   const mine = report.events.filter((e) => e.nations.includes(me) && e.type !== 'contact');
-  const other = report.events.filter((e) => !e.nations.includes(me) && ['war_declared', 'peace', 'treaty_signed', 'battle_ended', 'naval_battle', 'nation_annexed'].includes(e.type));
+  const other = report.events.filter((e) => !e.nations.includes(me) && ['war_declared', 'peace', 'war_joined', 'treaty_signed', 'crisis', 'epoch', 'battle_ended', 'naval_battle', 'nation_annexed'].includes(e.type));
   const list = [...mine, ...other].slice(0, 12).map((e) => `• ${e.text}`);
   return list.length ? list.join('\n') : 'Settimana tranquilla: nessun evento di rilievo.';
 }

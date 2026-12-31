@@ -36,6 +36,7 @@ describe('motore', () => {
   it('guerra Italia-Austria: alleanza tedesca, combattimento, perdite, determinismo', () => {
     const run = () => {
       const w = newGame(MAP);
+      delete w.state.treaties.find((t) => t.type === 'alliance' && t.a === 'GER')!.against; // qui serve una coalizione: di suo la Duplice vale solo contro la Russia
       expect(declareWar(w, 'ITA', 'AUH', 'test')).toBeNull();
       expect(atWar(w.state, 'ITA', 'GER')).toBe(true); // Duplice Alleanza
       const tr = find(w, 'Trento');
@@ -86,6 +87,7 @@ describe('motore', () => {
 
   it('pace separata e trattati', () => {
     const w = newGame(MAP);
+    delete w.state.treaties.find((t) => t.type === 'alliance' && t.a === 'GER')!.against;
     declareWar(w, 'ITA', 'AUH', '');
     expect(makePeace(w, 'ITA', 'GER')).toBeNull();
     expect(atWar(w.state, 'ITA', 'GER')).toBe(false);

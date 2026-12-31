@@ -63,6 +63,8 @@ export const The = (w: World, tag: Tag) => { const t = the(w, tag); return t.cha
 export const di = (w: World, tag: Tag) => { const [a, n] = sh(w, tag); return PREP.di[a] + n; };
 export const al = (w: World, tag: Tag) => { const [a, n] = sh(w, tag); return PREP.a[a] + n; };
 export const dal = (w: World, tag: Tag) => { const [a, n] = sh(w, tag); return PREP.da[a] + n; };
+/** Verbo accordato col nome: «gli Stati Uniti dichiarano», «la Francia dichiara». */
+export const verb = (w: World, tag: Tag, one: string, many: string) => (['i ', 'gli ', 'le '].includes(sh(w, tag)[0]) ? many : one);
 export const shortName = (w: World, tag: Tag) => sh(w, tag)[1];
 
 export function warsOf(s: GameState, tag: Tag): War[] {

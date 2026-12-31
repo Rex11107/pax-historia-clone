@@ -15,6 +15,8 @@ import { ResearchView } from './research-view';
 import { riskySeas } from '../engine/naval-war';
 import { seaName } from '../engine/seas';
 import { NavyView } from './navy-view';
+import { DiplomacyView } from './diplomacy-view';
+import { casusText, type WorldMode } from '../engine/chancery';
 import { PeaceView } from './peace-view';
 import { ColonialView } from './colonial-view';
 import { available as colonialAvailable, colonial, interestsOf } from '../engine/colonial';
@@ -27,7 +29,7 @@ import { assignOrders, occupyDays, planPath } from '../engine/orders';
 import type { Condition, MapData, Order, Policies, Tag, Unit, UnitType } from '../engine/types';
 import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, treatyBetween } from '../engine/world';
 import { navalOf } from '../engine/navy';
-import { declareWar } from '../engine/diplomacy';
+import { calledBy, declareWar } from '../engine/diplomacy';
 import { chatJSON, usage } from '../llm/client';
 import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
 import { $, fmtK, h, show } from './dom';
@@ -88,6 +90,13 @@ export class App {
     rerender: () => app.render(),
     showSea: (id: string) => app.map.focusSea(id),
   });
+  dip = new DiplomacyView({
+    get world() { return app.game.world; },
+    toast: (m: string) => app.toast(m),
+    changed: () => app.afterStateChange(),
+    rerender: () => app.render(),
+    dialog: (t, c, l, f) => app.dialog(t, c, l, f),
+  });
   armyTab: 'terra' | 'mare' = 'terra';
   trade: { mode: 'buy' | 'sell'; res: ResourceId; qty: number } = { mode: 'buy', res: 'carbone', qty: 1 };
 
@@ -95,7 +104,7 @@ export class App {
 
   start(game: Game) {
     this.game = game;
-    game.state.options = { peaceMode: this.settings.peaceMode ?? 'engine', antiGore: this.settings.antiGore ?? true, colonialMode: this.settings.colonialMode ?? 'storico' };
+    game.state.options = { peaceMode: this.settings.peaceMode ?? 'engine', antiGore: this.settings.antiGore ?? true, colonialMode: this.settings.colonialMode ?? 'storico', worldMode: this.settings.worldMode ?? 'storica' };
     show($('#start'), false);
     show($('#game'), true);
     if (game.loadWarnings.length) this.toast(game.loadWarnings.join(' '));
@@ -772,11 +781,12 @@ export class App {
     const rank = (t: Tag) => (atWar(s, me, t) ? 0 : w.profiles[t].major ? 1 : neigh.has(t) ? 2 : 3);
     tags.sort((a, b) => rank(a) - rank(b) || w.profiles[a].name.localeCompare(w.profiles[b].name));
     return h('div', null,
-      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Per parlare con i governi serve la chiave API. ', h('button', { class: 'link', onclick: () => this.setTab('settings') }, 'Impostazioni')),
+      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Senza chiave API i governi rispondono solo alle note ufficiali. ', h('button', { class: 'link', onclick: () => this.setTab('settings') }, 'Impostazioni')),
+      this.dip.desk(),
       this.viewWars(),
       this.viewSubjects(),
       h('ul', { class: 'list nations' }, ...tags.map((t) => {
-        const treaties = s.treaties.filter((x) => (x.a === t && x.b === me) || (x.b === t && x.a === me)).map((x) => TREATY_LABEL[x.type]);
+        const treaties = s.treaties.filter((x) => (x.a === t && x.b === me) || (x.b === t && x.a === me)).map((x) => TREATY_LABEL[x.type] + casusText(w, x));
         const unread = (s.chats[t]?.length ?? 0);
         return h('li', { onclick: () => { this.chatWith = t; this.render(); } },
           h('div', { class: 'row' }, h('span', null, h('i', { class: 'swatch', style: `background:${w.profiles[t].color}` }), h('b', null, w.profiles[t].name)), h('span', { class: `num ${opinion(s, t, me) < 0 ? 'neg' : 'pos'}` }, signed(opinion(s, t, me)))),
@@ -848,6 +858,7 @@ export class App {
         h('button', { class: 'quiet', onclick: () => { this.lastOffer[tag] = null; this.render(); } }, 'Lascia cadere'))) : null,
       h('div', { class: 'compose' },
         this.offerPicker(tag),
+        this.dip.notes(tag, () => this.draftOffer),
         input,
         h('div', { class: 'buttons' }, send, war ? null : h('button', { class: 'danger', onclick: () => this.confirmWar(tag) }, 'Dichiara guerra'),
           war ? h('button', { onclick: () => { const x = s.wars.find((y) => (y.attackers.includes(me) && y.defenders.includes(tag)) || (y.defenders.includes(me) && y.attackers.includes(tag))); if (x) { this.peace.open(x.id); this.chatWith = null; this.setTab('peace'); } } }, 'Conferenza di pace') : null),
@@ -860,9 +871,10 @@ export class App {
     const war = atWar(s, me, tag);
     const opts: [string, string][] = war ? [['', 'nessuna proposta formale'], ['peace_white', 'pace bianca'], ['peace_take', 'pace: ci cedono ciò che occupiamo'], ['peace_give', 'pace: cediamo ciò che occupano']]
       : [['', 'nessuna proposta formale'], ['alliance', 'alleanza difensiva'], ['non_aggression', 'non aggressione (10 anni)'], ['trade', 'accordo commerciale (5 anni)'], ['military_access', 'accesso militare (2 anni)'], ['guarantee', 'garanzia della loro indipendenza'], ['subsidy_give', 'sussidio da parte nostra (50 M)'], ...[...enemiesOf(s, me)].filter((e) => e !== tag).map((e) => [`join_${e}`, `entrare in guerra contro ${nationName(w, e)}`] as [string, string])];
-    const sel = h('select', { onchange: (e: Event) => { this.draftOffer = this.buildOffer(tag, (e.target as HTMLSelectElement).value); } }, ...opts.map(([v, l]) => h('option', { value: v }, l))) as HTMLSelectElement;
+    const hint = h('small', null, this.dip.forecast(tag, null));
+    const sel = h('select', { onchange: (e: Event) => { this.draftOffer = this.buildOffer(tag, (e.target as HTMLSelectElement).value); hint.textContent = this.dip.forecast(tag, this.draftOffer); } }, ...opts.map(([v, l]) => h('option', { value: v }, l))) as HTMLSelectElement;
     this.draftOffer = null;
-    return h('label', { class: 'offer' }, 'Allega una proposta formale ', sel);
+    return h('label', { class: 'offer' }, 'Proposta formale ', sel, hint);
   }
 
   private buildOffer(tag: Tag, v: string): Proposal | null {
@@ -897,7 +909,7 @@ export class App {
 
   private confirmWar(tag: Tag) {
     const w = this.game.world, s = w.state;
-    const allies = s.treaties.filter((t) => !t.violated && (t.type === 'alliance' || (t.type === 'guarantee' && t.b === tag)) && (t.a === tag || t.b === tag)).map((t) => nationName(w, t.a === tag ? t.b : t.a));
+    const allies = s.treaties.filter((t) => calledBy(t, s.player, tag) && (t.a === tag || t.b === tag)).map((t) => nationName(w, t.a === tag ? t.b : t.a));
     const pact = treatyBetween(s, s.player, tag, 'non_aggression');
     this.dialog(`Dichiarare guerra a ${nationName(w, tag)}?`, [
       allies.length ? `Entreranno in guerra anche: ${allies.join(', ')}.` : 'Nessun alleato è obbligato a intervenire al loro fianco.',
@@ -955,6 +967,9 @@ export class App {
       h('h3', null, 'Pace'),
       h('div', { class: 'seg' }, ...([['engine', 'Il motore'], ['own', 'Io, nelle mie guerre'], ['all', 'Io, in tutte le guerre']] as const).map(([v, l]) => h('button', { class: (st.peaceMode ?? 'engine') === v ? 'on' : '', onclick: async () => { st.peaceMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), peaceMode: v }; await saveSettings(st); this.render(); } }, l))),
       h('p', { class: 'sub' }, (st.peaceMode ?? 'engine') === 'engine' ? 'Il motore decide se le condizioni sono accettabili (punteggio di guerra) e detta le paci fra le altre nazioni.' : (st.peaceMode === 'own') ? 'Nelle tue guerre imponi le condizioni anche oltre il punteggio; le paci altrui le detta il motore.' : 'Imponi le tue condizioni e detti anche le paci fra le altre nazioni (Diplomazia → Guerre e conferenze di pace; dopo due settimane decide il motore).'),
+      h('h3', null, 'Andamento del mondo'),
+      h('div', { class: 'seg' }, ...([['storica', 'Storica'], ['plausibile', 'Plausibile'], ['libera', 'Libera']] as [WorldMode, string][]).map(([v, l]) => h('button', { class: (st.worldMode ?? 'storica') === v ? 'on' : '', onclick: async () => { st.worldMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), worldMode: v }; await saveSettings(st); this.render(); } }, l))),
+      h('p', { class: 'sub' }, { storica: 'Trattati, crisi e fatti politici dell\'epoca arrivano alla loro data e finiscono come nella storia, finché le tue mosse non cambiano le condizioni.', plausibile: 'La stessa agenda, ma date ed esiti scivolano, e nascono crisi e alleanze nuove. Una guerra fra grandi potenze è rara, non impossibile.', libera: 'Nessuna agenda: alleanze, crisi e guerre nascono solo da interessi e giudizi.' }[st.worldMode ?? 'storica']),
       h('h3', null, 'Colonie'),
       h('div', { class: 'seg' }, ...([['storico', 'Storico guidato'], ['libero', 'Libero']] as const).map(([v, l]) => h('button', { class: (st.colonialMode ?? 'storico') === v ? 'on' : '', onclick: async () => { st.colonialMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), colonialMode: v }; await saveSettings(st); this.render(); } }, l))),
       h('p', { class: 'sub' }, (st.colonialMode ?? 'storico') === 'storico' ? 'Gli interessi coloniali hanno date e prerequisiti leggeri; le altre potenze li perseguono soprattutto nella loro epoca.' : 'Niente date né prerequisiti: ogni interesse dei primi due stadi è aperto da subito (il terzo resta legato alla decisione politica).'),
