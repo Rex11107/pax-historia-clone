@@ -29,4 +29,4 @@ I traguardi coloniali restano al loro posto (Sudan: luglio 1898 sul primo seme, 
 Versione 8: le partite vecchie ricevono la riserva calcolata dall'esercito che hanno.
 
 ## Da rivedere
-Gli anni segnati [m] vengono dalla memoria. Le ferrovie non hanno ancora un limite di transito (corte 01, voce 16).
+Paesi Bassi, Spagna, Portogallo, Svezia e Giappone sono stimati [~]; gli altri hanno una fonte (`levy1881.ts`). Le ferrovie non hanno ancora un limite di transito (corte 01, voce 16).

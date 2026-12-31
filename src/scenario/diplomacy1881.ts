@@ -2,7 +2,10 @@
 // Fonti: testi e date dei trattati in «Digithèque MJP», Università di Perpignano (mjp.univ-perp.fr/traites/1881empereurs.htm:
 // Tre Imperatori, Triplice, Austria-Romania, Austria-Serbia); J. A. R. Marriott, «Europe and Beyond 1870-1920», tavola
 // cronologica (rinnovi della Triplice 1887, 1891, 1902, 1912; Penjdeh); «League of the Three Emperors», Wikipedia (1881,
-// rinnovo 1884, fine 1887). Le altre date sono di storia generale [m: dalla memoria, da ricontrollare]. Le soglie e gli
+// rinnovo 1884, fine 1887); «Franco-Russian Alliance» e «Anglo-Japanese Alliance», Wikipedia; «Anglo-Russian Entente 1907»,
+// history.blog.gov.uk; Lega balcanica in rastko.rs/istorija/diplomatija/fba_e.html (13 marzo e 29 maggio 1912). Crisi: «Carolines Question», Wikipedia;
+// «Moroccan Crises», worldhistory.org; cronologia nippo-russa del JACAR; Balcani 1912, «1914-1918 Online» (8 ottobre il Montenegro,
+// 17 gli altri). Le altre date sono di storia generale [m: dalla memoria, da ricontrollare]. Le soglie e gli
 // effetti in punti sono scelte di gioco, non dati.
 
 import type { Tag } from '../engine/types';
@@ -36,16 +39,16 @@ export const PACTS: PactSeed[] = [
   pact('mediterraneo-ita', [1887, 2, 12], 'non_aggression', 'GBR', 'ITA', 5, 'intese mediterranee'),
   pact('mediterraneo-auh', [1887, 3, 24], 'non_aggression', 'GBR', 'AUH', 5, 'intese mediterranee'),
   pact('controassicurazione', [1887, 6, 18], 'non_aggression', 'GER', 'RUS', 3, 'trattato di controassicurazione'),
-  pact('franco-russa', [1894, 1, 4], 'alliance', 'FRA', 'RUS', 5, 'alleanza franco-russa', { against: ['GER', 'AUH', 'ITA'] }), // [m]
+  pact('franco-russa', [1894, 1, 4], 'alliance', 'FRA', 'RUS', 5, 'alleanza franco-russa', { against: ['GER', 'AUH', 'ITA'] }),
   pact('balcani', [1897, 5, 5], 'non_aggression', 'AUH', 'RUS', 10, 'accordo austro-russo sui Balcani'), // [m]
   // l'alleato entra solo contro due nemici insieme: mai da sola
-  pact('anglo-giapponese', [1902, 1, 30], 'alliance', 'GBR', 'JAP', 5, 'alleanza anglo-giapponese', { against: [] }), // [m]
+  pact('anglo-giapponese', [1902, 1, 30], 'alliance', 'GBR', 'JAP', 5, 'alleanza anglo-giapponese', { against: [] }),
   pact('franco-italiana', [1902, 11, 1], 'non_aggression', 'FRA', 'ITA', 10, 'accordo Prinetti-Barrère'), // [m]
-  pact('intesa', [1904, 4, 8], 'non_aggression', 'FRA', 'GBR', 10, 'Intesa cordiale'), // [m]
+  pact('intesa', [1904, 4, 8], 'non_aggression', 'FRA', 'GBR', 10, 'Intesa cordiale'),
   pact('russo-giapponese', [1907, 7, 30], 'non_aggression', 'JAP', 'RUS', 10, 'convenzione russo-giapponese'), // [m]
   pact('anglo-russa', [1907, 8, 31], 'non_aggression', 'GBR', 'RUS', 10, 'convenzione anglo-russa'),
-  pact('balcanica-ser', [1912, 3, 13], 'alliance', 'BUL', 'SER', 5, 'Lega balcanica', { against: ['TUR', 'AUH'] }), // [m]
-  pact('balcanica-gre', [1912, 5, 29], 'alliance', 'BUL', 'GRE', 5, 'Lega balcanica', { against: ['TUR'] }), // [m]
+  pact('balcanica-ser', [1912, 3, 13], 'alliance', 'BUL', 'SER', 5, 'Lega balcanica', { against: ['TUR', 'AUH'] }),
+  pact('balcanica-gre', [1912, 5, 29], 'alliance', 'BUL', 'GRE', 5, 'Lega balcanica', { against: ['TUR'] }),
 ];
 
 /** Come finì: guerra, cede chi è sfidato (`b`), si ritira chi sfida (`a`), conferenza o arbitrato. */
@@ -66,7 +69,8 @@ export interface CrisisSeed {
 }
 const crisis = (id: string, date: Day, a: Tag, b: Tag, title: string, text: string, end: CrisisEnd, extra: Partial<CrisisSeed> = {}): CrisisSeed => ({ id, date, a, b, title, text, end, ...extra });
 
-// Le crisi coloniali con una guerra o un protettorato (Tunisi, Egitto, Tonchino, Libia, Boeri) le muove già colonial.ts. [m]
+// Le crisi coloniali con una guerra o un protettorato (Tunisi, Egitto, Tonchino, Libia, Boeri) le muove già colonial.ts. Verificate
+// sulle fonti: Caroline, Corea, Manciuria, Tangeri, Agadir, Balcani 1912. Le altre date [m]
 export const CRISES: CrisisSeed[] = [
   crisis('penjdeh', [1885, 3, 30], 'RUS', 'GBR', 'L\'incidente di Penjdeh', 'I russi hanno battuto gli afghani a Penjdeh: Londra chiama le riserve e vota crediti di guerra.', 'conferenza'),
   crisis('caroline', [1885, 8, 25], 'GER', 'SPA', 'La questione delle Caroline', 'Una cannoniera tedesca ha alzato la bandiera a Yap, che Madrid considera sua: la folla assalta la legazione.', 'conferenza'),
