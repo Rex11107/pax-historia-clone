@@ -1,4 +1,3 @@
-import { APP_VERSION, installUpdate, isNative, isNewer, latestRelease, type Release } from '../update';
 import { Game, type Phase, type TurnOutcome } from '../game';
 import { describeProposal, TREATY_LABEL, type Proposal } from '../engine/diplomacy';
 import { budget, loanRoom, POLICY_EFFECTS, RECRUIT, recruit, repayDebt, setPolicy, stabilityTarget, takeLoan } from '../engine/economy';
@@ -18,7 +17,7 @@ import { NavyView } from './navy-view';
 import { DiplomacyView } from './diplomacy-view';
 import { AgendaView } from './agenda-view';
 import { agendaOf, type Place } from '../engine/agenda';
-import { casusText, type WorldMode } from '../engine/chancery';
+import { casusText } from '../engine/chancery';
 import { PeaceView } from './peace-view';
 import { ColonialView } from './colonial-view';
 import { available as colonialAvailable, colonial, interestsOf } from '../engine/colonial';
@@ -29,17 +28,20 @@ import { projectsOf, researchSlots, tech } from '../engine/research';
 import { bondRate, cancelTrade, contractsOf, effectiveResources, freeLots, MAX_LOTS, proposeTradeTreaty, quote, signTrade, tradeTreatyRefusal, type Quote } from '../engine/trade';
 import { assignOrders, occupyDays, planPath } from '../engine/orders';
 import type { Condition, MapData, Order, Policies, Tag, Unit, UnitType } from '../engine/types';
-import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, treatyBetween } from '../engine/world';
+import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, treatyBetween } from '../engine/world';
 import { calledUp, FOOTING, footingOf, serviceOf, trainedOf } from '../engine/levy';
 import { navalOf } from '../engine/navy';
 import { calledBy, declareWar } from '../engine/diplomacy';
-import { chatJSON, usage, usageText } from '../llm/client';
-import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
+import { usageText } from '../llm/client';
+import type { Settings } from '../storage/storage';
 import { $, fmtK, h, show } from './dom';
 import { MapView } from './mapview';
+import { followLayout, layout, sideways } from './layout';
+import { SettingsView } from './settings-view';
+import { diploPaint, mood, type DiploMode } from './diplo-map';
 import { placeName } from '../scenario/nomiProvince';
 
-type Tab = 'army' | 'diplomacy' | 'government' | 'dispatches' | 'province' | 'unit' | 'settings' | 'peace';
+type Tab = 'army' | 'diplomacy' | 'government' | 'dispatches' | 'province' | 'unit' | 'peace';
 
 const UNIT_TYPE: Record<UnitType, string> = { infantry: 'fanteria', cavalry: 'cavalleria', artillery: 'artiglieria' };
 const PHASE: Record<Phase, string> = { traduzione: 'Lo Stato maggiore legge le direttive…', simulazione: 'Le truppe marciano: sette giorni di campagna…', dispaccio: 'I dispacci arrivano dalle capitali…', salvataggio: 'Archiviazione…' };
@@ -60,7 +62,7 @@ export class App {
   chatBusy = false;
   draftOffer: Proposal | null = null;
   lastOffer: Record<Tag, Proposal | null> = {};
-  govTab: 'home' | 'budget' | 'trade' | 'politics' | 'build' | 'research' | 'colonies' = 'home';
+  govTab: 'home' | 'budget' | 'laws' | 'trade' | 'politics' | 'build' | 'research' | 'colonies' = 'home';
   peace = new PeaceView({
     get world() { return app.game.world; },
     mode: () => app.settings.peaceMode ?? 'engine',
@@ -100,6 +102,19 @@ export class App {
     rerender: () => app.render(),
     dialog: (t, c, l, f) => app.dialog(t, c, l, f),
   });
+  prefs = new SettingsView({
+    get game() { return app.game; },
+    get settings() { return app.settings; },
+    open: (state) => { try { app.start(Game.fromState(app.mapData, state, app.settings)); } catch (e) { app.toast((e as Error).message); } },
+    toast: (m) => app.toast(m),
+    rerender: () => app.render(),
+    dialog: (t, c, l, f) => app.dialog(t, c, l, f),
+  });
+  /** vista scelta dal bottone «Carta»; Diplomazia e Marina accendono la loro finché sono aperte */
+  private view: 'politica' | 'diplomatica' | 'etnie' | 'mari' = 'politica';
+  dipMode: DiploMode = 'relazioni';
+  /** elenchi lasciati aperti dal giocatore: restano aperti anche dopo un ridisegno */
+  private unfolded = new Set<string>();
   dispTab: 'dispacci' | 'agenda' = 'dispacci';
   agenda = new AgendaView({
     get world() { return app.game.world; },
@@ -142,30 +157,82 @@ export class App {
       if (t === 'government' && this.tab !== 'government') this.govTab = 'home';
       this.setTab(t);
     }));
-    $('#settings-btn').addEventListener('click', () => this.setTab('settings'));
+    this.prefs.bind();
+    $('#settings-btn').addEventListener('click', () => this.guard());
     $('#sheet-close').addEventListener('click', () => this.closeSheet());
     $('#end-turn').addEventListener('click', () => this.openTurnDialog());
-    $('#res-btn').addEventListener('click', (e) => {
-      this.map.showResources = !this.map.showResources;
-      (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showResources));
-      this.map.invalidate();
-    });
-    $('#eth-btn').addEventListener('click', (e) => {
-      this.map.showEthnic = !this.map.showEthnic;
-      (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showEthnic));
-      this.map.invalidate();
-    });
-    $('#sea-btn').addEventListener('click', () => { this.seasOn = !this.seasOn; this.syncSeas(); });
-    $('#works-btn').addEventListener('click', (e) => {
-      this.map.showWorks = !this.map.showWorks;
-      (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showWorks));
-      this.map.invalidate();
-    });
-    $('#relief-btn').addEventListener('click', (e) => {
-      this.map.showRelief = !this.map.showRelief;
-      (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(this.map.showRelief));
-      this.map.invalidate();
-    });
+    $('#map-btn').addEventListener('click', () => this.toggleMapMenu());
+    // il pannello copre una parte della carta: la camera tiene il centro in ciò che resta
+    new ResizeObserver(() => this.syncInset()).observe($('#sheet'));
+    followLayout(() => { if (layout() === 'computer') this.openSheet(); this.syncInset(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
+    // tasto indietro di Android (e del browser): chiude la tenda o il pannello, non il gioco
+    window.addEventListener('popstate', () => { this.guarded = false; if (this.back()) this.guard(); });
+  }
+
+  /** Chiude la cosa più in alto; falso se non c'era nulla da chiudere. */
+  private back(): boolean {
+    const modal = document.querySelector('.modal');
+    if (modal) { modal.remove(); return true; }
+    if (this.prefs.isOpen) { this.prefs.close(); return true; }
+    if (!$('#map-menu').hidden) { this.toggleMapMenu(false); return true; }
+    if (this.tab === 'diplomacy' && this.chatWith && this.sheetOpen) { this.chatWith = null; this.render(); return true; }
+    if (this.sheetOpen && layout() !== 'computer') { this.closeSheet(); return true; }
+    return false;
+  }
+  private guarded = false;
+  /** Lascia un passo nella cronologia, perché il tasto indietro abbia qualcosa da annullare. */
+  private guard() { if (!this.guarded) { this.guarded = true; history.pushState({ gioco: true }, ''); } }
+
+  private syncInset() {
+    if (!this.map) return;
+    const sheet = $('#sheet'), side = sideways(), open = this.sheetOpen;
+    this.map.setInset(side && open ? sheet.offsetWidth : 0, !side && open ? sheet.offsetHeight : 0);
+    document.documentElement.toggleAttribute('data-panel', open);
+  }
+
+  // --- viste della carta ---
+  private toggleMapMenu(on = $('#map-menu').hidden) {
+    const m = $('#map-menu');
+    m.hidden = !on;
+    $('#map-btn').setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    const pick = (v: typeof this.view, label: string, line: string) => h('button', { class: this.view === v ? 'on' : '', 'aria-pressed': String(this.view === v), onclick: () => { this.view = v; this.toggleMapMenu(false); this.syncMap(); } }, h('b', null, label), h('small', null, line));
+    const layer = (key: 'showRelief' | 'showResources' | 'showWorks', label: string) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: this.map[key], onchange: (e: Event) => { this.map[key] = (e.target as HTMLInputElement).checked; this.map.invalidate(); } }), ` ${label}`);
+    m.replaceChildren(
+      pick('politica', 'Politica', 'gli Stati coi loro colori'), pick('diplomatica', 'Diplomatica', 'relazioni, guerre, alleanze'), pick('etnie', 'Etnie', 'il popolo di maggioranza'), pick('mari', 'Mari', 'chi tiene ogni mare'),
+      h('div', { class: 'layers' }, layer('showRelief', 'Rilievi e fiumi'), layer('showResources', 'Risorse'), layer('showWorks', 'Opere')));
+  }
+
+  /** Vista in uso: quella della scheda aperta, se ne ha una, altrimenti quella scelta. */
+  private syncMap() {
+    if (!this.map) return;
+    const navy = this.sheetOpen && this.tab === 'army' && this.armyTab === 'mare', dip = this.sheetOpen && this.tab === 'diplomacy';
+    const v = navy ? 'mari' : dip ? 'diplomatica' : this.view;
+    this.map.showSeas = v === 'mari';
+    this.map.selectedSea = navy ? this.navy.shownSea() : null;
+    this.map.showEthnic = v === 'etnie';
+    const w = this.game.world;
+    this.map.paint = v === 'diplomatica' ? diploPaint(w, this.dipMode, this.chatWith ?? w.state.player) : null;
+    $('#map-btn-text').textContent = { politica: 'Carta', diplomatica: 'Diplomatica', etnie: 'Etnie', mari: 'Mari' }[v];
+    const legend = $('#legend');
+    legend.hidden = v !== 'diplomatica';
+    if (this.map.paint) {
+      const modes: [DiploMode, string][] = [['relazioni', 'Relazioni'], ['guerre', 'Guerre'], ['alleanze', 'Alleanze']];
+      legend.replaceChildren(
+        h('div', { class: 'seg' }, ...modes.map(([m, l]) => h('button', { class: this.dipMode === m ? 'on' : '', 'aria-pressed': String(this.dipMode === m), onclick: () => { this.dipMode = m; this.syncMap(); } }, l))),
+        h('ul', null, ...this.map.paint.legend.map((x) => h('li', x.tag ? { onclick: () => this.talkTo(x.tag!, true) } : null, h('i', { class: 'swatch', style: `background:${x.color}` }), x.label))));
+    }
+    this.map.invalidate();
+  }
+
+  /** Apre la pagina diplomatica di una nazione (la nostra: l'elenco). */
+  private talkTo(t: Tag, center = false) {
+    const s = this.game.state;
+    this.chatWith = t === s.player || !s.nations[t]?.alive || t === 'NUL' ? null : t;
+    if (this.chatWith) this.dipMode = 'relazioni';
+    this.setTab('diplomacy');
+    if (center) { this.map.centerOn(s.nations[t].capital); this.map.widen(3600); }
   }
 
   refreshTop() {
@@ -179,40 +246,31 @@ export class App {
     $('#nation').replaceChildren(this.game.world.profiles[s.player].name, enemiesOf(s, s.player).size ? h('b', { class: 'war' }, ' · in guerra') : '');
     const b = n.lastBudget ?? budget(this.game.world, s.player);
     $('#stats').replaceChildren(...[
-      h('span', { title: 'Tesoro (milioni)' }, h('b', null, Math.round(n.treasury)), ' M', h('small', { class: b.net >= 0 ? 'pos' : 'neg' }, ` ${b.net >= 0 ? '+' : ''}${b.net.toFixed(1)}`)),
-      h('span', { title: 'Riserva di uomini' }, h('b', null, fmtK(n.manpower)), ' uomini'),
-      h('span', { title: 'Stabilità interna' }, 'stab. ', h('b', null, Math.round(n.stability))),
-      politicsOf(this.game.world, s.player)?.crisis ? h('span', { class: 'war', style: 'cursor:pointer', onclick: () => { this.govTab = 'politics'; this.setTab('government'); } }, 'crisi') : null,
-    ].filter((x): x is HTMLSpanElement => !!x));
+      h('button', { title: 'Tesoro (milioni): apre il bilancio', onclick: () => this.openGov('budget') }, h('b', null, Math.round(n.treasury)), ' M', h('small', { class: b.net >= 0 ? 'pos' : 'neg' }, ` ${b.net >= 0 ? '+' : ''}${b.net.toFixed(1)}`)),
+      h('button', { title: 'Riserva di uomini: apre l\'esercito', onclick: () => { this.armyTab = 'terra'; this.setTab('army'); } }, h('b', null, fmtK(n.manpower)), ' uomini'),
+      h('button', { title: 'Stabilità interna: apre la politica', onclick: () => this.openGov('politics') }, 'stab. ', h('b', null, Math.round(n.stability))),
+      politicsOf(this.game.world, s.player)?.crisis ? h('button', { class: 'war', onclick: () => this.openGov('politics') }, 'crisi') : null,
+    ].filter((x): x is HTMLButtonElement => !!x));
   }
 
   /** Apre la schermata dove si decide una voce dell'agenda. */
   goTo(p: Place) {
     if (p === 'diplomazia') { this.chatWith = null; this.setTab('diplomacy'); return; }
     if (p === 'esercito' || p === 'marina') { this.armyTab = p === 'marina' ? 'mare' : 'terra'; this.setTab('army'); return; }
-    this.setTab('government');
-    this.govTab = ({ politica: 'politics', colonie: 'colonies', ricerca: 'research', bilancio: 'budget' } as const)[p];
-    this.render();
+    this.openGov(({ politica: 'politics', colonie: 'colonies', ricerca: 'research', bilancio: 'budget' } as const)[p]);
   }
+  private openGov(t: typeof this.govTab) { this.govTab = t; this.setTab('government'); $('#sheet-body').scrollTop = 0; }
 
   setTab(t: Tab, open = true) {
+    // entrando in Diplomazia si allarga lo sguardo: a distanza ravvicinata si vedrebbe solo il proprio paese
+    if (t === 'diplomacy' && this.tab !== 'diplomacy') this.map.widen(3600);
     if (this.map && ((t !== 'peace' && this.tab === 'peace') || (t !== 'government' && this.tab === 'government' && this.govTab === 'colonies') || (t !== 'dispatches' && this.tab === 'dispatches' && this.dispTab === 'agenda'))) { this.map.highlight = null; this.map.invalidate(); }
     this.tab = t;
     document.querySelectorAll<HTMLButtonElement>('.tabs button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
     if (open) this.openSheet();
     this.render();
   }
-  openSheet() { this.sheetOpen = true; $('#sheet').classList.add('open'); }
-  /** Colori dei mari: col pulsante sulla mappa, e da soli finché è aperta la Marina. */
-  private seasOn = false;
-  private syncSeas() {
-    if (!this.map) return;
-    const navy = this.sheetOpen && this.tab === 'army' && this.armyTab === 'mare';
-    this.map.showSeas = this.seasOn || navy;
-    this.map.selectedSea = navy ? this.navy.shownSea() : null;
-    $('#sea-btn').setAttribute('aria-pressed', String(this.map.showSeas));
-    this.map.invalidate();
-  }
+  openSheet() { this.sheetOpen = true; $('#sheet').classList.add('open'); this.guard(); this.syncInset(); }
   private onSea(id: string) {
     if (this.tab === 'peace') return;
     this.map.selectedProvince = null; this.provinceId = null;
@@ -222,7 +280,7 @@ export class App {
     this.setTab('army');
     this.map.focusSea(id, true);
   }
-  closeSheet() { this.sheetOpen = false; this.syncSeas(); $('#sheet').classList.remove('open'); this.cancelPick(); }
+  closeSheet() { this.sheetOpen = false; $('#sheet').classList.remove('open'); this.syncInset(); this.syncMap(); this.cancelPick(); }
 
   render() {
     touchBuildings(); // un'azione del giocatore (cessione, pace, annessione) può aver cambiato i padroni: bilancio e logistica da rifare
@@ -235,15 +293,17 @@ export class App {
       dispatches: () => [this.dispTab === 'agenda' ? 'Agenda e fronti' : 'Dispacci', h('div', null, this.dispNav(), this.dispTab === 'agenda' ? this.agenda.view() : this.viewDispatches())],
       province: () => [this.provinceId !== null ? placeName(this.game.world.map.provinces[this.provinceId]) : 'Provincia', this.viewProvince()],
       unit: () => { const u = this.unit(); return [u ? u.name : 'Unità', this.viewUnit()]; },
-      settings: () => ['Impostazioni', this.viewSettings()],
       peace: () => ['Conferenza di pace', this.peace.view()],
     };
     const [t, node] = views[this.tab]();
     title.textContent = t;
     body.replaceChildren(node);
-    this.syncSeas();
+    this.syncInset();
+    this.syncMap();
     // la conversazione usa quasi tutto lo schermo e si apre sull'ultimo messaggio (letto dall'inizio)
-    const inChat = this.tab === 'diplomacy' && !!this.chatWith;
+    const inChat = this.tab === 'diplomacy' && !!this.chatWith && !!this.game.state.chats[this.chatWith]?.length;
+    // in Diplomazia conta la carta: sul telefono il pannello resta basso finché non c'è una corrispondenza da leggere
+    $('#sheet').classList.toggle('low', this.tab === 'diplomacy' && !inChat);
     $('#sheet').classList.toggle('tall', inChat || (this.tab === 'government' && this.govTab === 'research'));
     if (inChat) {
       const msgs = body.querySelectorAll('.msg');
@@ -260,7 +320,7 @@ export class App {
       h('p', { class: 'lead' }, `A ${placeName(this.game.world.map.provinces[s.nations[s.player].capital])} il governo si riunisce per il nuovo anno. Guidi ${this.game.world.profiles[s.player].name}.`),
       h('p', null, 'Ogni turno dura una settimana. Muovi le truppe toccando una pedina e poi la destinazione, tratta con le altre capitali nella scheda Diplomazia, regola imposte e mobilitazione in Governo.'),
       h('p', null, 'Quando sei pronto premi Fine settimana: puoi anche scrivere direttive libere ("tieni il II Corpo a Udine finché non arriva la cavalleria") e lo Stato maggiore le tradurrà in ordini.'),
-      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Manca la chiave API: senza di essa la diplomazia e i dispacci narrati non funzionano. ', h('button', { class: 'link', onclick: () => this.setTab('settings') }, 'Inseriscila ora')),
+      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Manca la chiave API: senza di essa la diplomazia e i dispacci narrati non funzionano. ', h('button', { class: 'link', onclick: () => this.prefs.open('modello') }, 'Inseriscila ora')),
       s.situations.length ? h('div', null, h('h3', null, 'Questioni aperte'), ...s.situations.map((x) => h('p', null, h('b', null, x.title), ': ', x.summary))) : null,
     ));
     this.openSheet();
@@ -270,6 +330,8 @@ export class App {
   private onProvince(id: number | null) {
     if (this.pick && id !== null) { this.previewTarget(id); return; }
     if (this.tab === 'peace' && id !== null && this.peace.handleProvince(id)) return;
+    // con Diplomazia aperta la carta è la schermata: si tocca un paese e si apre la sua pagina
+    if (this.tab === 'diplomacy' && this.sheetOpen && id !== null && this.game.world.profiles[this.game.state.owner[id]]) { this.talkTo(this.game.state.owner[id]); return; }
     this.provinceId = id;
     this.map.selectedProvince = id;
     this.map.invalidate();
@@ -307,9 +369,9 @@ export class App {
     const hint = $('#hint');
     hint.textContent = type === 'attack' ? 'Tocca la provincia da attaccare' : 'Tocca la provincia di destinazione';
     hint.classList.remove('is-hidden');
-    if (window.innerWidth < 900) this.closeSheetKeepPick();
+    if (layout() !== 'computer') this.closeSheetKeepPick();
   }
-  private closeSheetKeepPick() { this.sheetOpen = false; $('#sheet').classList.remove('open'); }
+  private closeSheetKeepPick() { this.sheetOpen = false; $('#sheet').classList.remove('open'); this.syncInset(); }
 
   private previewTarget(id: number) {
     const u = this.unit();
@@ -319,12 +381,12 @@ export class App {
     this.map.previewPath = plan?.path ?? null;
     this.map.previewSea = plan?.sea ?? null;
     this.map.selectedProvince = id;
-    this.map.focusBetween(u.location, id);
-    this.map.invalidate();
     $('#hint').classList.add('is-hidden');
     this.tab = 'unit';
     this.openSheet();
     this.render();
+    this.map.focusBetween(u.location, id);
+    this.map.invalidate();
     if (!plan) this.toast(`${placeName(this.game.world.map.provinces[id])} non è raggiungibile: ${this.game.state.seaBlocks?.[u.nation] ? 'il nemico domina il mare, ' : ''}territorio neutrale o nessun collegamento.`);
     else if (plan.sea) { const pv = this.game.world.map.provinces; this.toast(`Via mare: imbarco a ${placeName(pv[plan.sea.from])}, sbarco a ${placeName(pv[plan.sea.to])}${plan.sea.via ? `, via ${plan.sea.via.join(', ')}` : ''} (${Math.round(plan.sea.days)} giorni di navigazione).`);  const risk = riskySeas(this.game.world, u, plan.sea.seas); if (risk.length) this.toast(`Attenzione, rotta contesa: ${risk.map(seaName).join(', ')}. I trasporti possono essere attaccati.`); }
   }
@@ -506,7 +568,7 @@ export class App {
         h('span', null, h('b', null, ethLabel(c.eth)), ' ', h('small', null, status(c.eth))), h('span', { class: 'num' }, `${c.share}%`),
         h('div', { class: 'bar' }, h('i', { style: `width:${c.share}%;background:${ETHNICITIES[c.eth]?.color ?? '#999'}` }))))),
       (() => { const cl = claimsOn(w, id); return cl.length ? h('p', null, h('b', null, 'Rivendicata da: '), cl.map((c) => `${w.profiles[c.nation]?.short[1] ?? c.nation} — ${CLAIM_LABEL[c.strength]} (${c.reason})`).join('; ')) : null; })(),
-      h('p', { class: 'sub' }, `${t.estimate ? 'Stima storica (non esiste un censimento affidabile dell\'epoca per questa zona).' : 'Dai censimenti dell\'epoca (austriaco e ungherese 1880, prussiano 1890, russo 1897), arrotondati.'} Il pulsante "Etnie" sulla mappa colora le province secondo la maggioranza.`));
+      h('p', { class: 'sub' }, `${t.estimate ? 'Stima storica (non esiste un censimento affidabile dell\'epoca per questa zona).' : 'Dai censimenti dell\'epoca (austriaco e ungherese 1880, prussiano 1890, russo 1897), arrotondati.'} La carta «Etnie» colora le province secondo la maggioranza.`));
   }
 
   private viewWorks(id: number): Node | null {
@@ -552,9 +614,8 @@ export class App {
           h('button', { class: 'link', onclick: () => { const err = cancelProject(w, x.id, w.state.player); this.toast(err ?? 'Cantiere chiuso: rientra metà della spesa.'); this.afterStateChange(); } }, 'Annulla')),
         h('div', { class: 'meter' }, h('i', { style: `width:${Math.round((1 - x.daysLeft / x.total) * 100)}%` })),
         h('div', { class: 'sub' }, `${Math.ceil(x.daysLeft / 7)} settimane${s.controller[x.province] !== s.owner[x.province] ? ' · fermo: provincia occupata' : ''}`)))) : h('p', { class: 'muted' }, 'Nessun cantiere. Tocca una provincia sulla mappa e scegli cosa costruire.'),
-      h('h3', null, 'Che cosa si costruisce'),
-      h('ul', { class: 'list plain' }, ...(Object.keys(BUILDINGS) as BuildingId[]).map((b) => h('li', null, h('b', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('div', { class: 'sub' }, `${BUILDINGS[b].desc}. Livello 1: ${priceOf(w, me, b, 1)} M, ${BUILDINGS[b].weeks(1)} settimane; massimo ${BUILDINGS[b].max}.`)))),
-      h('p', { class: 'muted' }, 'Si costruisce nelle proprie province non occupate, e nei vassalli e protettorati (l\'investimento abbassa il loro desiderio di indipendenza). Annullare un cantiere restituisce metà della spesa; in una provincia occupata i lavori si fermano.'),
+      this.fold('Che cosa si costruisce', h('ul', { class: 'list plain' }, ...(Object.keys(BUILDINGS) as BuildingId[]).map((b) => h('li', null, h('b', null, `${BUILDINGS[b].icon} ${BUILDINGS[b].label}`), h('div', { class: 'sub' }, `${BUILDINGS[b].desc}. Livello 1: ${priceOf(w, me, b, 1)} M, ${BUILDINGS[b].weeks(1)} settimane; massimo ${BUILDINGS[b].max}.`))))),
+      this.fold('Come funziona', h('p', { class: 'muted' }, 'Si costruisce nelle proprie province non occupate, e nei vassalli e protettorati (l\'investimento abbassa il loro desiderio di indipendenza). Annullare un cantiere restituisce metà della spesa; in una provincia occupata i lavori si fermano.')),
     );
   }
 
@@ -565,13 +626,16 @@ export class App {
   }
 
   private govTitle(): string {
-    return ({ home: 'Governo', budget: 'Bilancio e politiche', politics: 'Politica', trade: 'Commercio', build: 'Costruzione', research: 'Ricerca', colonies: 'Colonie' } as const)[this.govTab];
+    return ({ home: 'Governo', budget: 'Bilancio', laws: 'Leggi e decreti', politics: 'Politica', trade: 'Commercio', build: 'Costruzione', research: 'Ricerca', colonies: 'Colonie' } as const)[this.govTab];
   }
 
   private viewGovernment(): Node {
     if (this.govTab === 'home') return this.viewGovHome();
-    const back = h('button', { class: 'back', onclick: () => { this.govTab = 'home'; this.render(); $('#sheet-body').scrollTop = 0; } }, '‹ Governo');
-    const body = this.govTab === 'trade' ? this.viewTrade() : this.govTab === 'politics' ? this.viewPolitics() : this.govTab === 'build' ? this.viewBuild() : this.govTab === 'research' ? this.research.view() : this.govTab === 'colonies' ? this.colonies.view() : this.viewBudget();
+    const me = this.game.state.player;
+    const go = (t: App['govTab'], label: string) => h('button', { class: this.govTab === t ? 'on' : '', onclick: () => { this.govTab = t; this.render(); $('#sheet-body').scrollTop = 0; } }, label);
+    const back = h('nav', { class: 'rcats gov-nav', 'aria-label': 'Sezioni del Governo' }, go('home', '‹'), go('budget', 'Bilancio'), go('laws', 'Leggi'), go('politics', 'Politica'), go('trade', 'Commercio'), go('build', 'Costruzione'), go('research', 'Ricerca'), interestsOf(me).length ? go('colonies', 'Colonie') : null);
+    requestAnimationFrame(() => { const on = back.querySelector<HTMLElement>('.on'); if (on) back.scrollLeft = on.offsetLeft - back.offsetLeft - 40; });
+    const body = this.govTab === 'trade' ? this.viewTrade() : this.govTab === 'politics' ? this.viewPolitics() : this.govTab === 'build' ? this.viewBuild() : this.govTab === 'research' ? this.research.view() : this.govTab === 'colonies' ? this.colonies.view() : this.govTab === 'laws' ? this.viewLaws() : this.viewBudget();
     return h('div', null, back, body);
   }
 
@@ -589,14 +653,24 @@ export class App {
       h('button', { class: `gov-card${alert ? ' alert' : ''}`, onclick: () => { this.govTab = tab; this.render(); $('#sheet-body').scrollTop = 0; } },
         h('span', { class: 'gi' }, icon), h('span', { class: 'gt' }, h('b', null, title), h('small', null, line)), h('span', { class: 'gc' }, '›'));
     return h('div', { class: 'gov-home' },
-      card('budget', '💰', 'Bilancio e politiche', `saldo ${sign(b.net)} M a settimana · tesoro ${Math.round(n.treasury)} M · imposte, esercito, ferrovie, stampa`),
+      h('h3', null, 'Lo Stato'),
+      card('budget', '💰', 'Bilancio', `saldo ${sign(b.net)} M a settimana · debito ${Math.round(n.debt).toLocaleString('it-IT')} M`),
+      card('laws', '📜', 'Leggi e decreti', `${POLICY_EFFECTS.tax[n.policies.tax].label.toLowerCase()} · esercito, marina, ferrovie, stampa`),
       card('politics', '🏛️', 'Politica', ps ? `${ps.head} · fiducia ${Math.round(ps.confidence)}${ps.crisis ? ' · CRISI DI GOVERNO' : ''}${ps.nextElection !== null ? ` · elezioni il ${formatDate(ps.nextElection)}` : ''}` : 'partiti, governo e ministri', !!ps?.crisis),
+      h('h3', null, 'Il paese'),
       card('trade', '⚖️', 'Commercio', trades.length ? `${trades.length} contratti · saldo ${sign(b.trade ?? 0)} M` : 'nessun contratto · compra e vendi risorse'),
       card('build', '🏗️', 'Costruzione', `${works.length} cantieri su ${slots(w, me)} · logistica ×${logistics(w, me).factor.toFixed(2).replace('.', ',')} · industria ${industryOf(w, me)}`),
       card('research', '🔬', 'Ricerca', `${res.running} ricerche su ${res.slots}${res.next ? ` · ${res.next}` : ' · nessuna in corso'}`, res.running < res.slots),
       this.colonialCard(card),
-      s.situations.length ? h('div', null, h('h3', null, 'Questioni aperte'), ...s.situations.map((x) => h('p', null, h('b', null, x.title), ': ', x.summary))) : null,
+      s.situations.length ? this.fold('Questioni aperte', ...s.situations.map((x) => h('p', null, h('b', null, x.title), ': ', x.summary))) : null,
     );
+  }
+
+  /** Un elenco o una spiegazione che si apre a richiesta, e resta com'è dopo un ridisegno. */
+  private fold(title: string, ...body: (Node | null)[]): Node {
+    const d = h('details', { open: this.unfolded.has(title) }, h('summary', null, title), ...body);
+    d.addEventListener('toggle', () => { if (d.open) this.unfolded.add(title); else this.unfolded.delete(title); });
+    return d;
   }
 
   private colonialCard(card: (tab: typeof this.govTab, icon: string, title: string, line: string, alert?: boolean) => Node): Node | null {
@@ -655,9 +729,9 @@ export class App {
       h('h3', null, 'Programma di governo'),
       h('ul', { class: 'list plain' }, ...[...new Set(gov.map((p) => p.program))].map((pr) => h('li', null, h('b', null, pr), ': ', PROGRAM_EFFECTS[pr].label))),
       auto ? null : h('div', { class: 'buttons' }, h('button', { onclick: () => { const err = callElection(w, me); this.toast(err ?? 'Camere sciolte: si vota fra quattro settimane.'); this.afterStateChange(); } }, 'Sciogliere le Camere')),
-      h('p', { class: 'muted' }, auto
+      this.fold('Come funziona', h('p', { class: 'muted' }, auto
         ? 'Il sovrano non risponde a un parlamento, ma le fazioni di corte pesano: il loro favore cambia con l\'ordine nel paese, la guerra e il passare del tempo. Se il governo scivola sotto la soglia, la crisi non scatta di colpo: il rischio cresce settimana dopo settimana.'
-        : 'Non decidi tu le elezioni: il consenso dei partiti si muove con la stanchezza di guerra, la stabilità, il deficit, le imposte, gli umori del paese e il logoramento di chi governa. La censura rallenta i cambiamenti ma irrita liberali e radicali. Il governo non cade automaticamente sotto la soglia: il rischio di crisi cresce quanto più la fiducia è bassa, e nella crisi scegli tu la via d\'uscita.'),
+        : 'Non decidi tu le elezioni: il consenso dei partiti si muove con la stanchezza di guerra, la stabilità, il deficit, le imposte, gli umori del paese e il logoramento di chi governa. La censura rallenta i cambiamenti ma irrita liberali e radicali. Il governo non cade automaticamente sotto la soglia: il rischio di crisi cresce quanto più la fiducia è bassa, e nella crisi scegli tu la via d\'uscita.')),
     );
   }
 
@@ -683,7 +757,7 @@ export class App {
           h('div', { class: 'row' }, h('b', null, OFFICE_LABEL[o]), opts.length > 1 ? sel : h('span', null, cur?.name ?? 'vacante')),
           cur && cur.id === head?.id ? h('div', { class: 'sub' }, 'Tiene il dicastero lo stesso capo del governo: i suoi effetti contano una volta sola.') : cur ? h('div', { class: 'sub' }, `${cur.note} Effetti: ${describeEffects(w, cur.effects)}.`) : h('div', { class: 'sub' }, 'Nessun personaggio storico disponibile: un funzionario di carriera, senza effetti.'));
       })),
-      h('p', { class: 'muted' }, 'Si nominano solo uomini dei partiti al governo (o senza partito), vivi e attivi in quell\'anno. Ogni cambio costa un punto di stabilità, si può rifare dopo quattro settimane, e licenziare un uomo della maggioranza la irrita. Se il governo cambia, chi resta senza maggioranza lascia il posto.'),
+      this.fold('Come si nominano i ministri', h('p', { class: 'muted' }, 'Si nominano solo uomini dei partiti al governo (o senza partito), vivi e attivi in quell\'anno. Ogni cambio costa un punto di stabilità, si può rifare dopo quattro settimane, e licenziare un uomo della maggioranza la irrita. Se il governo cambia, chi resta senza maggioranza lascia il posto.')),
     );
   }
 
@@ -743,9 +817,10 @@ export class App {
         h('dt', null, 'Pagamenti'), h('dd', null, `${fmt(eff.pay)} M/sett.`),
         h('dt', null, 'Incassi'), h('dd', null, `${fmt(eff.earn)} M/sett.`),
         h('dt', null, 'Mancano'), h('dd', null, eff.missing.length ? eff.missing.join(' e ') : 'nulla di strategico')),
+      this.viewResources(),
       contractsNode,
       h('h3', null, 'Mercato'), picker, market,
-      h('p', { class: 'muted' }, 'Un lotto è la produzione settimanale di una provincia. Il prezzo è il valore per chi vende più il 25%; senza accordo commerciale dazi e intermediari aggiungono il 30% (l\'accordo si chiede col pulsante \"Accordo\", che compare quando il partner ci stima abbastanza: 15, oppure 5 se commerciamo già insieme, 35 per un rivale storico; o si negozia in Diplomazia). Una risorsa che in patria manca vale per chi la compra quasi il doppio. Ogni contratto migliora un poco i rapporti, di più se la risorsa è strategica e se pesa sull\'economia del partner; chi disdice perde un po\' di stima. Le guerre interrompono i traffici.'),
+      this.fold('Come funziona', h('p', { class: 'muted' }, 'Un lotto è la produzione settimanale di una provincia. Il prezzo è il valore per chi vende più il 25%; senza accordo commerciale dazi e intermediari aggiungono il 30% (l\'accordo si chiede col pulsante \"Accordo\", che compare quando il partner ci stima abbastanza: 15, oppure 5 se commerciamo già insieme, 35 per un rivale storico; o si negozia in Diplomazia). Una risorsa che in patria manca vale per chi la compra quasi il doppio. Ogni contratto migliora un poco i rapporti, di più se la risorsa è strategica e se pesa sull\'economia del partner; chi disdice perde un po\' di stima. Le guerre interrompono i traffici.')),
     );
   }
 
@@ -754,25 +829,21 @@ export class App {
     const n = s.nations[me];
     const b = budget(w, me);
     const row = (label: string, v: number, sign = -1) => h('tr', null, h('td', null, label), h('td', { class: 'num' }, `${sign > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`));
-    const policy = <K extends keyof Policies>(key: K, title: string) => {
-      const opts = POLICY_EFFECTS[key] as Record<string, { label: string }>;
-      return h('div', { class: 'policy' }, h('h4', null, title), h('div', { class: 'seg' }, ...Object.entries(opts).map(([v, o]) => h('button', {
-        class: n.policies[key] === v ? 'on' : '',
-        onclick: () => { const err = setPolicy(w, me, key, v as Policies[K]); if (err) this.toast(err); this.refreshTop(); this.render(); },
-      }, o.label))), h('p', { class: 'sub' }, policyEffect(key, n.policies[key])));
-    };
     // movimenti fuori bilancio: quelli della settimana in corso e di quella appena chiusa
     const extraTable = () => ([['Fuori bilancio, questa settimana (milioni)', n.extra], ['Fuori bilancio, settimana scorsa (milioni)', n.lastExtra]] as [string, Record<string, number> | undefined][])
       .filter(([, e]) => e && Object.keys(e).length)
       .map(([title, e]) => h('table', { class: 'budget' }, h('caption', null, title),
         ...Object.entries(e!).map(([k, v]) => h('tr', null, h('td', null, ENTRY_LABEL[k as EntryKind] ?? k), h('td', { class: `num ${v >= 0 ? 'pos' : 'neg'}` }, `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)))));
     return h('div', null,
+      h('div', { class: 'gauge' },
+        h('span', null, h('small', null, 'Tesoro'), h('b', null, `${Math.round(n.treasury)} M`)),
+        h('span', null, h('small', null, 'Saldo'), h('b', { class: b.net >= 0 ? 'pos' : 'neg' }, `${b.net >= 0 ? '+' : '−'}${Math.abs(b.net).toFixed(1)} M`)),
+        h('span', null, h('small', null, 'Debito'), h('b', null, `${Math.round(n.debt).toLocaleString('it-IT')} M`))),
       h('table', { class: 'budget' }, h('caption', null, 'Bilancio settimanale previsto (milioni)'),
         row('Entrate fiscali', b.income - (b.resources ?? 0) - (b.works ?? 0), 1), row('Risorse delle province', b.resources ?? 0, 1), row('Campi, industrie e porti', b.works ?? 0, 1), row('Commercio (saldo)', b.trade ?? 0, (b.trade ?? 0) >= 0 ? 1 : -1), ...(b.tribute ? [row(b.tribute > 0 ? 'Tributi dei vassalli' : 'Tributo al signore', b.tribute, b.tribute > 0 ? 1 : -1)] : []), ...(b.reparations ? [row(b.reparations > 0 ? 'Indennità di guerra incassate' : 'Indennità di guerra da pagare', b.reparations, b.reparations > 0 ? 1 : -1)] : []), ...(b.sea ? [row(b.sea > 0 ? 'Bottino della corsa (saldo)' : 'Blocco navale e corsari', b.sea, b.sea > 0 ? 1 : -1)] : []), ...(b.colonies ? [row('Colonie (saldo)', b.colonies, b.colonies > 0 ? 1 : -1)] : []), row('Mantenimento esercito', b.upkeep), ...(b.fleet ? [row('Flotta', b.fleet)] : []), row('Amministrazione', b.administration), row('Spese civili', b.civil ?? 0), row('Manutenzione delle opere', b.maintenance ?? 0), row('Ricerca', b.research ?? 0), row('Interessi sul debito', b.interest), row('Opere pubbliche', b.infrastructure),
         h('tr', { class: 'total' }, h('td', null, 'Saldo'), h('td', { class: `num ${b.net >= 0 ? 'pos' : 'neg'}` }, `${b.net >= 0 ? '+' : '−'}${Math.abs(b.net).toFixed(1)}`))),
       ...extraTable(),
       h('dl', { class: 'facts' },
-        h('dt', null, 'Debito pubblico'), h('dd', null, `${Math.round(n.debt).toLocaleString('it-IT')} M`),
         h('dt', null, 'Leva settimanale'), h('dd', null, `${b.manpowerGain.toLocaleString('it-IT')} uomini`),
         h('dt', null, 'Stabilità'), h('dd', null, `${Math.round(n.stability)} (tende a ${Math.round(stabilityTarget(w, me))})`),
         h('dt', null, 'Stanchezza di guerra'), h('dd', null, `${Math.round(n.warExhaustion)}/100`),
@@ -796,39 +867,67 @@ export class App {
             h('button', { disabled: room <= 0, onclick: act(takeLoan, (v, d) => `Prestito di ${v} M: il debito cresce di ${Math.round(d)} M.`) }, 'Prendi in prestito')),
           h('p', { class: 'sub' }, `Il rimborso usa le casse (al più quanto c'è). Un prestito costa il 10% in più di quanto rende. Paghiamo il ${(debtRate(w, me, b.income * 52) * 100).toFixed(1).replace('.', ',')}% l'anno, di più quando ci si avvicina al tetto. ${ctrl ? 'I creditori amministrano una parte delle entrate: niente prestiti, niente imposte basse, stabilità −4.' : `Il tetto è ${Math.round(debtCapYears(w, me))} anni di entrate: si può ancora prendere in prestito fino a ${room.toLocaleString('it-IT')} M. Chi lo supera ed è in disavanzo fallisce, e i creditori ne controllano le finanze per almeno dieci anni.`}`));
       })(),
-      (() => {
-        const r = effectiveResources(w, me);
-        const ids = (Object.keys(r.count) as ResourceId[]).sort((a, c) => RESOURCES[c].value - RESOURCES[a].value);
-        return h('div', null, h('h3', null, 'Risorse'),
-          h('p', null, ids.map((x) => `${resourceLabel(x)} ×${r.count[x]}`).join(' · ') || 'nessuna'),
-          Object.keys(r.imports).length ? h('p', { class: 'sub' }, `Importate: ${(Object.entries(r.imports) as [ResourceId, number][]).map(([x, q]) => `${resourceLabel(x)} ×${q}`).join(' · ')}`) : null,
-          r.missing.length ? h('p', { class: 'sub' }, `Mancano ${r.missing.join(' e ')}: ${r.missing.includes('carbone') && w.profiles[me].industry >= 50 ? 'senza carbone le entrate calano del 5%' : ''}${r.missing.length === 2 && w.profiles[me].industry >= 50 ? '; ' : ''}${r.missing.includes('ferro') ? 'senza ferro l\'artiglieria costa il 30% in più' : ''}.`) : null);
-      })(),
+    );
+  }
+
+  /** Le leve del governo, col saldo sempre in vista: chi alza le imposte vuole vedere che cosa cambia. */
+  private viewLaws(): Node {
+    const w = this.game.world, me = w.state.player, n = w.state.nations[me], b = budget(w, me);
+    const policy = <K extends keyof Policies>(key: K, title: string) => {
+      const opts = POLICY_EFFECTS[key] as Record<string, { label: string }>;
+      return h('div', { class: 'policy' }, h('h4', null, title), h('div', { class: 'seg' }, ...Object.entries(opts).map(([v, o]) => h('button', {
+        class: n.policies[key] === v ? 'on' : '',
+        onclick: () => { const err = setPolicy(w, me, key, v as Policies[K]); if (err) this.toast(err); this.refreshTop(); this.render(); },
+      }, o.label))), h('p', { class: 'sub' }, policyEffect(key, n.policies[key])));
+    };
+    return h('div', null,
+      h('div', { class: 'gauge' },
+        h('span', null, h('small', null, 'Saldo'), h('b', { class: b.net >= 0 ? 'pos' : 'neg' }, `${b.net >= 0 ? '+' : '−'}${Math.abs(b.net).toFixed(1)} M`)),
+        h('span', null, h('small', null, 'Leva'), h('b', null, `+${b.manpowerGain.toLocaleString('it-IT')}`)),
+        h('span', null, h('small', null, 'Stabilità'), h('b', null, `${Math.round(n.stability)} → ${Math.round(stabilityTarget(w, me))}`))),
       policy('tax', 'Imposte'), policy('mobilization', 'Esercito'), serviceOf(me).reserve ? policy('reserve', 'Riserva istruita') : null, policy('navy', `Marina (forza ${Math.round(navalOf(w, me))}/100)`), policy('infrastructure', 'Ferrovie e opere'), policy('press', 'Stampa'),
     );
   }
 
+  private viewResources(): Node {
+    const w = this.game.world, me = w.state.player;
+    const r = effectiveResources(w, me);
+    const ids = (Object.keys(r.count) as ResourceId[]).sort((a, c) => RESOURCES[c].value - RESOURCES[a].value);
+    return h('div', null, h('h3', null, 'Risorse'),
+      h('p', null, ids.map((x) => `${resourceLabel(x)} ×${r.count[x]}`).join(' · ') || 'nessuna'),
+      Object.keys(r.imports).length ? h('p', { class: 'sub' }, `Importate: ${(Object.entries(r.imports) as [ResourceId, number][]).map(([x, q]) => `${resourceLabel(x)} ×${q}`).join(' · ')}`) : null,
+      r.missing.length ? h('p', { class: 'sub' }, `Mancano ${r.missing.join(' e ')}: ${r.missing.includes('carbone') && w.profiles[me].industry >= 50 ? 'senza carbone le entrate calano del 5%' : ''}${r.missing.length === 2 && w.profiles[me].industry >= 50 ? '; ' : ''}${r.missing.includes('ferro') ? 'senza ferro l\'artiglieria costa il 30% in più' : ''}.`) : null);
+  }
+
+  /** La carta fa da schermata (colori e legenda); qui ciò che aspetta una risposta e i paesi per legame. */
   private viewDiplomacy(): Node {
     const w = this.game.world, s = w.state, me = s.player;
-    const tags = Object.keys(s.nations).filter((t) => t !== me && t !== 'NUL' && s.nations[t].alive);
     const neigh = new Set<Tag>();
     w.map.provinces.forEach((p) => { if (s.owner[p.id] === me) w.map.adj[p.id].forEach((e) => neigh.add(s.owner[e.to])); });
-    const rank = (t: Tag) => (atWar(s, me, t) ? 0 : w.profiles[t].major ? 1 : neigh.has(t) ? 2 : 3);
-    tags.sort((a, b) => rank(a) - rank(b) || w.profiles[a].name.localeCompare(w.profiles[b].name));
+    const groups: Record<'guerra' | 'trattati' | 'potenze' | 'vicini' | 'altri', Tag[]> = { guerra: [], trattati: [], potenze: [], vicini: [], altri: [] };
+    const bonds = (t: Tag) => s.treaties.filter((x) => (x.a === t && x.b === me) || (x.b === t && x.a === me));
+    for (const t of Object.keys(s.nations)) {
+      if (t === me || t === 'NUL' || !s.nations[t].alive) continue;
+      groups[atWar(s, me, t) ? 'guerra' : bonds(t).length ? 'trattati' : w.profiles[t].major ? 'potenze' : neigh.has(t) ? 'vicini' : 'altri'].push(t);
+    }
+    const row = (t: Tag) => {
+      const war = atWar(s, me, t), [, word] = mood(opinion(s, t, me)), lord = subjectOf(w, t), unread = s.chats[t]?.length ?? 0;
+      const line = [bonds(t).map((x) => TREATY_LABEL[x.type] + casusText(w, x)).join(', '), lord ? `${lord.level} ${di(w, lord.overlord)}` : '', unread ? `${unread} messaggi` : ''].filter(Boolean).join(' · ');
+      return h('li', { onclick: () => this.talkTo(t, true) },
+        h('div', { class: 'row' }, h('span', null, h('i', { class: 'swatch', style: `background:${w.profiles[t].color}` }), h('b', null, w.profiles[t].name)), h('span', { class: war || word === 'ostile' ? 'mood-bad' : word === 'freddo' ? 'mood-cold' : word === 'tranquillo' ? 'sub' : 'mood-good' }, war ? 'in guerra' : word)),
+        line ? h('div', { class: 'sub' }, line) : null);
+    };
+    const list = (tags: Tag[]) => h('ul', { class: 'list nations' }, ...tags.sort((a, b) => w.profiles[a].name.localeCompare(w.profiles[b].name)).map(row));
+    const group = (title: string, tags: Tag[]) => (tags.length ? h('div', null, h('h3', null, title), list(tags)) : null);
     return h('div', null,
-      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Senza chiave API i governi rispondono solo alle note ufficiali. ', h('button', { class: 'link', onclick: () => this.setTab('settings') }, 'Impostazioni')),
+      this.game.hasKey ? null : h('p', { class: 'notice' }, 'Senza chiave API i governi rispondono solo alle note ufficiali. ', h('button', { class: 'link', onclick: () => this.prefs.open('modello') }, 'Impostazioni')),
       this.dip.desk(),
       this.viewWars(),
+      h('p', { class: 'muted' }, 'Tocca un paese sulla carta per aprire la sua pagina e vedere le sue relazioni. Fra le alleanze, (+n) conta gli Stati minori e soggetti del blocco.'),
+      group('In guerra con noi', groups.guerra), group('Trattati', groups.trattati),
       this.viewSubjects(),
-      h('ul', { class: 'list nations' }, ...tags.map((t) => {
-        const treaties = s.treaties.filter((x) => (x.a === t && x.b === me) || (x.b === t && x.a === me)).map((x) => TREATY_LABEL[x.type] + casusText(w, x));
-        const unread = (s.chats[t]?.length ?? 0);
-        return h('li', { onclick: () => { this.chatWith = t; this.render(); } },
-          h('div', { class: 'row' }, h('span', null, h('i', { class: 'swatch', style: `background:${w.profiles[t].color}` }), h('b', null, w.profiles[t].name)), h('span', { class: `num ${opinion(s, t, me) < 0 ? 'neg' : 'pos'}` }, signed(opinion(s, t, me)))),
-          h('div', { class: 'sub' }, atWar(s, me, t) ? 'IN GUERRA con noi' : treaties.join(', ') || 'nessun trattato', subjectOf(w, t) ? ` · ${subjectOf(w, t)!.level} ${di(w, subjectOf(w, t)!.overlord)}` : '', unread ? ` · ${unread} messaggi` : ''),
-        );
-      })),
-      h('p', { class: 'muted' }, 'Il numero è il giudizio che quel governo ha di noi (da −100 a 100).'),
+      group('Grandi potenze', groups.potenze), group('Vicini', groups.vicini),
+      groups.altri.length ? this.fold(`Altri ${groups.altri.length} Stati`, list(groups.altri)) : null,
     );
   }
 
@@ -851,7 +950,6 @@ export class App {
   private viewSubjects(): Node | null {
     const w = this.game.world, s = w.state, me = s.player;
     const list = subjects(w).filter((x) => x.overlord === me || x.subject === me);
-    const others = subjects(w).filter((x) => x.overlord !== me && x.subject !== me);
     const act = (label: string, fn: () => string | null, err: string | null = null) => h('button', { class: 'link', disabled: !!err, title: err ?? '', onclick: () => { const e = fn(); this.toast(e ?? label); this.afterStateChange(); } }, label);
     return h('div', null,
       list.length ? h('h3', null, 'Stati soggetti') : null,
@@ -870,7 +968,6 @@ export class App {
             h('button', { class: 'link', onclick: () => { this.chatWith = other; this.render(); } }, 'Scrivi'),
           ] : [act('Proclamare l\'indipendenza', () => declareIndependence(w, me), x.liberty < 75 ? 'serve un desiderio di indipendenza di almeno 75' : null)]).filter((n) => !!n)));
       }),
-      others.length ? h('p', { class: 'sub' }, `Altri stati soggetti: ${others.map((x) => `${shortName(w, x.subject)} (${x.level} ${di(w, x.overlord)}, ${Math.round(x.liberty)})`).join('; ')}.`) : null,
     );
   }
 
@@ -885,6 +982,7 @@ export class App {
     return h('div', { class: 'chat' },
       h('div', { class: 'chat-head' },
         h('button', { class: 'link', onclick: () => { this.chatWith = null; this.render(); } }, '‹ Tutte le nazioni'),
+        h('button', { class: 'link', onclick: () => { this.view = 'diplomatica'; this.dipMode = 'relazioni'; this.closeSheet(); } }, 'Vedi le sue relazioni sulla carta'),
         h('p', { class: 'sub' }, `${pr.government}; ${pr.leader}. Giudizio su di noi ${signed(opinion(s, tag, me))}, nostro su di loro ${signed(opinion(s, me, tag))}.`),
       ),
       h('div', { class: 'chat-log' }, chat.length ? chat.map((m) => h('div', { class: `msg ${m.role}` }, h('p', null, m.text), h('small', null, `${formatDate(m.day)}${m.intent && m.intent !== 'none' ? ` · ${intentLabel(m.intent)}` : ''}`))) : h('p', { class: 'muted' }, 'Nessuna corrispondenza. Scrivi liberamente: il governo risponde in carattere, può rifiutare, tergiversare o controproporre.')),
@@ -983,124 +1081,17 @@ export class App {
   }
 
   /** Salva le impostazioni; se la chiave non si può cifrare lo dice, e la chiave vale solo finché l'app resta aperta. */
-  private async persist(): Promise<boolean> {
-    try { await saveSettings(this.settings); return true; }
-    catch (e) { this.toast(`La chiave API non è stata salvata: ${(e as Error).message}. Vale fino alla chiusura dell'app.`); return false; }
-  }
-
-  private viewSettings(): Node {
-    const st = this.settings;
-    const field = (label: string, key: 'apiKey' | 'baseUrl' | 'model' | 'diplomacyModel', type = 'text', help = '') => h('label', { class: 'field' }, label,
-      h('input', { type, value: st[key] ?? '', autocomplete: 'off', spellcheck: false, oninput: (e: Event) => { (st as unknown as Record<string, string>)[key] = (e.target as HTMLInputElement).value.trim(); } }),
-      help ? h('small', null, help) : null);
-    const num = (label: string, key: 'priceIn' | 'priceCached' | 'priceOut' | 'tokenCap', help = '') => h('label', { class: 'field' }, label,
-      h('input', { type: 'text', inputmode: 'decimal', value: st[key] ? String(st[key]).replace('.', ',') : '', autocomplete: 'off', oninput: (e: Event) => { const v = Number((e.target as HTMLInputElement).value.replace(',', '.')); if (v > 0) st[key] = key === 'tokenCap' ? Math.round(v) : v; else delete st[key]; } }),
-      help ? h('small', null, help) : null);
-    const saves = h('ul', { class: 'list' });
-    listSaves().then((all) => saves.replaceChildren(...all.map((m) => h('li', null,
-      h('div', { class: 'row' }, h('b', null, m.label), h('span', { class: 'sub' }, formatDate(m.day))),
-      h('div', { class: 'buttons' },
-        h('button', { onclick: async () => { const state = await loadGame(m.slot); if (!state) return; try { this.start(Game.fromState(this.mapData, state, this.settings)); } catch (e) { this.toast((e as Error).message); } } }, 'Carica'),
-        m.slot !== 'auto' ? h('button', { class: 'quiet', onclick: async () => { await deleteSave(m.slot); this.render(); } }, 'Elimina') : null),
-    ))));
-    return h('div', null,
-      h('h3', null, 'Modello AI'),
-      st.keyNotice ? h('p', { class: 'notice' }, st.keyNotice) : null,
-      h('p', { class: 'sub' }, 'La chiave resta solo su questo dispositivo, cifrata, e viene inviata solo al provider indicato.'),
-      field('Chiave API', 'apiKey', 'password', 'Per DeepSeek: platform.deepseek.com → API keys.'),
-      field('Indirizzo del provider', 'baseUrl', 'url', 'Qualsiasi servizio compatibile OpenAI (DeepSeek, OpenRouter…).'),
-      field('Modello', 'model', 'text', 'Predefinito: deepseek-v4-flash.'),
-      field('Modello per la diplomazia (facoltativo)', 'diplomacyModel', 'text', 'Es. deepseek-v4-pro per negoziati più ricchi. Vuoto = stesso modello.'),
-      h('div', { class: 'buttons' },
-        h('button', { class: 'primary', onclick: async () => { delete st.keyNotice; const ok = await this.persist(); this.game.config = st; if (ok) this.toast('Impostazioni salvate.'); this.render(); } }, 'Salva'),
-        h('button', { onclick: () => this.testKey() }, 'Prova la connessione'),
-      ),
-      h('details', null, h('summary', null, 'Spesa e tetto'),
-        h('p', { class: 'sub' }, 'I prezzi per milione di token stanno sul sito del provider: scritti qui, il gioco stima quanto costa ogni settimana.'),
-        num('Prezzo in ingresso', 'priceIn'), num('Prezzo in ingresso dalla cache (facoltativo)', 'priceCached'), num('Prezzo in uscita', 'priceOut'),
-        num('Tetto di token per settimana di gioco', 'tokenCap', 'Vuoto o 0: nessun tetto. Oltre il tetto il dispaccio lo scrive il motore, gratis.')),
-      h('p', { class: 'sub' }, usage.calls ? `Uso da quando l'app è aperta: ${usageText(st, usage)}; ${fmtK(usage.cachedTokens)} token dalla cache.` : 'Nessuna chiamata al modello da quando l\'app è aperta.'),
-      h('h3', null, 'Pace'),
-      h('div', { class: 'seg' }, ...([['engine', 'Il motore'], ['own', 'Io, nelle mie guerre'], ['all', 'Io, in tutte le guerre']] as const).map(([v, l]) => h('button', { class: (st.peaceMode ?? 'engine') === v ? 'on' : '', onclick: async () => { st.peaceMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), peaceMode: v }; await this.persist(); this.render(); } }, l))),
-      h('p', { class: 'sub' }, (st.peaceMode ?? 'engine') === 'engine' ? 'Il motore decide se le condizioni sono accettabili (punteggio di guerra) e detta le paci fra le altre nazioni.' : (st.peaceMode === 'own') ? 'Nelle tue guerre imponi le condizioni anche oltre il punteggio; le paci altrui le detta il motore.' : 'Imponi le tue condizioni e detti anche le paci fra le altre nazioni (Diplomazia → Guerre e conferenze di pace; dopo due settimane decide il motore).'),
-      h('h3', null, 'Andamento del mondo'),
-      h('div', { class: 'seg' }, ...([['storica', 'Storica'], ['plausibile', 'Plausibile'], ['libera', 'Libera']] as [WorldMode, string][]).map(([v, l]) => h('button', { class: (st.worldMode ?? 'storica') === v ? 'on' : '', onclick: async () => { st.worldMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), worldMode: v }; await this.persist(); this.render(); } }, l))),
-      h('p', { class: 'sub' }, { storica: 'Trattati, crisi e fatti politici dell\'epoca arrivano alla loro data e finiscono come nella storia, finché le tue mosse non cambiano le condizioni.', plausibile: 'La stessa agenda, ma date ed esiti scivolano, e nascono crisi e alleanze nuove. Una guerra fra grandi potenze è rara, non impossibile.', libera: 'Nessuna agenda: alleanze, crisi e guerre nascono solo da interessi e giudizi.' }[st.worldMode ?? 'storica']),
-      h('h3', null, 'Colonie'),
-      h('div', { class: 'seg' }, ...([['storico', 'Storico guidato'], ['libero', 'Libero']] as const).map(([v, l]) => h('button', { class: (st.colonialMode ?? 'storico') === v ? 'on' : '', onclick: async () => { st.colonialMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), colonialMode: v }; await this.persist(); this.render(); } }, l))),
-      h('p', { class: 'sub' }, (st.colonialMode ?? 'storico') === 'storico' ? 'Gli interessi coloniali hanno date e prerequisiti leggeri; le altre potenze li perseguono soprattutto nella loro epoca.' : 'Niente date né prerequisiti: ogni interesse dei primi due stadi è aperto da subito (il terzo resta legato alla decisione politica).'),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.antiGore ?? true, onchange: async (e: Event) => { st.antiGore = (e.target as HTMLInputElement).checked; this.game.state.options = { ...(this.game.state.options ?? {}), antiGore: st.antiGore }; await this.persist(); } }), ' Regole contro i confini assurdi (raggiungibilità, niente exclavi né corridoi)'),
-      h('h3', null, 'Aggiornamenti'),
-      this.updateBox(),
-      h('h3', null, 'Partite'),
-      saves,
-      h('div', { class: 'buttons' },
-        h('button', { onclick: async () => { const name = `slot-${Date.now()}`; await this.game.save(name); this.toast('Partita salvata.'); this.render(); } }, 'Salva in un nuovo slot'),
-        h('button', { onclick: () => this.exportSave() }, 'Esporta (copia)'),
-        h('button', { onclick: () => this.importSave() }, 'Importa'),
-        h('button', { class: 'danger', onclick: () => this.dialog('Iniziare una nuova partita?', ['La partita attuale resta nel salvataggio automatico finché non giochi un turno della nuova.'], 'Nuova partita', () => location.reload()) }, 'Nuova partita'),
-      ),
-    );
-  }
-
-  private updateState: { checking: boolean; latest: Release | null; error: string } = { checking: false, latest: null, error: '' };
-
-  private updateBox(): Node {
-    const u = this.updateState;
-    const newer = u.latest && isNewer(u.latest);
-    const status = u.checking ? 'Controllo in corso…'
-      : u.error ? `Controllo non riuscito: ${u.error}`
-      : !u.latest ? ''
-      : newer ? `Disponibile la versione ${u.latest.version}.`
-      : APP_VERSION === 'dev' ? `Ultima versione pubblicata: ${u.latest.version}.` : 'Hai già l\'ultima versione.';
-    return h('div', null,
-      h('p', { class: 'sub' }, `Versione installata: ${APP_VERSION}.${status ? ` ${status}` : ''}`),
-      newer && isNative() ? h('p', { class: 'sub' }, 'Si apre il download del nuovo APK: al termine tocca la notifica e conferma l\'installazione. La partita resta salvata.') : null,
-      h('div', { class: 'buttons' },
-        h('button', { disabled: u.checking, onclick: () => this.checkUpdate() }, 'Controlla aggiornamenti'),
-        newer ? h('button', { class: 'primary', onclick: () => installUpdate(async () => { if (this.game && !this.game.busy) await this.game.save('auto'); }).catch((e) => this.toast(`Salvataggio non riuscito, aggiornamento sospeso: ${(e as Error).message}`)) }, isNative() ? `Scarica e installa ${u.latest!.version}` : 'Ricarica') : null,
-      ),
-    );
-  }
-
-  private async checkUpdate() {
-    this.updateState = { checking: true, latest: null, error: '' };
-    this.render();
-    try { this.updateState = { checking: false, latest: await latestRelease(), error: '' }; } catch (e) { this.updateState = { checking: false, latest: null, error: (e as Error).message }; }
-    this.render();
-  }
-
-  private async testKey() {
-    this.game.config = this.settings;
-    try {
-      this.toast('Prova in corso…');
-      const r = await chatJSON(this.settings, [{ role: 'system', content: 'Rispondi solo con un oggetto JSON.' }, { role: 'user', content: 'Rispondi con {"ok": true}.' }], { maxTokens: 50, temperature: 0 });
-      this.toast(r.ok ? `Connessione riuscita (${this.settings.model}).` : `Il provider risponde, ma in modo inatteso: ${JSON.stringify(r).slice(0, 80)}`);
-    } catch (e) { this.toast((e as Error).message); }
-  }
-
-  private async exportSave() {
-    const text = JSON.stringify(this.game.state);
-    try { await navigator.clipboard.writeText(text); this.toast(`Salvataggio copiato negli appunti (${Math.round(text.length / 1024)} KB).`); }
-    catch { this.dialog('Copia il salvataggio', [text.slice(0, 200) + '…'], 'Chiudi', () => {}); }
-  }
-
-  private importSave() {
-    const ta = h('textarea', { rows: 6, placeholder: 'Incolla qui il salvataggio esportato' }) as HTMLTextAreaElement;
-    this.dialog('Importa una partita', [ta], 'Importa', () => {
-      // la validità la decide migrate: i suoi errori sono già scritti per il giocatore
-      let state: unknown;
-      try { state = JSON.parse(ta.value); } catch { this.toast('Il testo incollato non è un salvataggio valido.'); return; }
-      try { this.start(Game.fromState(this.mapData, state, this.settings)); } catch (e) { this.toast((e as Error).message); }
-    });
-  }
-
   // --- fine turno ---
   private openTurnDialog() {
     if (this.game.busy) return;
-    const ta = h('textarea', { rows: 4, placeholder: this.game.hasKey ? 'Facoltativo. Es.: "Il II e III Corpo avanzino su Trento appena la cavalleria è a Verona; alza le imposte."' : 'Le direttive scritte richiedono la chiave API.', disabled: !this.game.hasKey }) as HTMLTextAreaElement;
-    this.dialog('Direttive per la settimana', [h('p', { class: 'sub' }, 'Gli ordini dati dalla mappa sono già registrati. Qui puoi aggiungere istruzioni libere allo Stato maggiore e al governo.'), ta], 'Esegui il turno', () => this.runTurn(ta.value));
-    setTimeout(() => ta.focus(), 50);
+    // ciò che scade: si ricorda prima di chiudere la settimana
+    const open = agendaOf(this.game.world, this.game.state.player).filter((x) => x.level === 'urgente');
+    if (!this.game.hasKey && !open.length) { void this.runTurn(''); return; }
+    const todo = open.length ? h('div', { class: 'notice' }, h('b', null, 'Da decidere prima che scada:'), h('ul', null, ...open.slice(0, 5).map((x) => h('li', null, h('button', { class: 'link', onclick: () => { document.querySelector('.modal')?.remove(); this.goTo(x.place); } }, x.text))))) : null;
+    if (!this.game.hasKey) { this.dialog('Chiudere la settimana?', [todo!], 'Fine settimana', () => this.runTurn('')); return; }
+    const ta = h('textarea', { rows: 4, placeholder: 'Facoltativo. Es.: "Il II e III Corpo avanzino su Trento appena la cavalleria è a Verona; alza le imposte."' }) as HTMLTextAreaElement;
+    this.dialog('Direttive per la settimana', [...(todo ? [todo] : []), h('p', { class: 'sub' }, 'Gli ordini dati dalla mappa sono già registrati. Qui puoi aggiungere istruzioni libere allo Stato maggiore e al governo.'), ta], 'Esegui il turno', () => this.runTurn(ta.value));
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => ta.focus(), 50); // sul telefono la tastiera coprirebbe la finestra
   }
 
   private async runTurn(directive: string) {
@@ -1142,7 +1133,7 @@ export class App {
         for (const id of Object.keys(b)) { const pa = a[id] ?? b[id], pb = b[id], bx = nearX(pb[0], pa[0]); cur[id] = [pa[0] + (bx - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f]; }
         this.map.override = cur;
         banner.textContent = formatDate(out.report.fromDay + Math.min(7, Math.floor(t) + 1));
-        this.map.invalidate();
+        this.map.redraw();
         if (t < frames.length - 1) requestAnimationFrame(step);
         else { this.map.override = null; banner.classList.add('is-hidden'); resolve(); }
       };
@@ -1150,8 +1141,11 @@ export class App {
     });
   }
 
+  private borders = '';
   afterStateChange() {
-    this.map.refreshPolitical();
+    // i confini si rifanno solo se è cambiato un padrone: una firma o una nomina non li tocca
+    const now = this.game.state.owner.join();
+    if (now !== this.borders) { this.borders = now; this.map.refreshPolitical(); }
     this.refreshTop();
     this.render();
   }

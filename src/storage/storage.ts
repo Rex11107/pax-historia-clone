@@ -11,6 +11,8 @@ const KEY = 'regnum.settings.v1';
 
 export interface Settings extends LLMConfig {
   animate: boolean;
+  /** dimensione del testo (ui/layout.ts) */
+  textSize?: 'normale' | 'grande' | 'massima';
   /** chi detta la pace: il motore, il giocatore nelle sue guerre, il giocatore in tutte */
   peaceMode?: 'engine' | 'own' | 'all';
   /** regole contro il border gore attive */

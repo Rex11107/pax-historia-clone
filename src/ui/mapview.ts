@@ -12,6 +12,7 @@ import { placeName } from '../scenario/nomiProvince';
 import { navyOf, seaPowers } from '../engine/navy';
 import { seaName, SEAS } from '../engine/seas';
 import type { Tag } from '../engine/types';
+import type { DiploPaint } from './diplo-map';
 import { boxOf, Strokes, type Box } from './strokes';
 
 export const INK = '#1f2a33';
@@ -106,6 +107,10 @@ export class MapView {
   showWorks = false;
   /** mappa etnica: le province prendono il colore della maggioranza (tratteggio se sotto il 50%) */
   showEthnic = false;
+  /** carta diplomatica: i paesi prendono questi colori al posto dei propri */
+  paint: DiploPaint | null = null;
+  /** parte dello schermo coperta dal pannello: la camera tiene il suo centro in ciò che resta */
+  private inset = { right: 0, bottom: 0 };
   private phys: { relief: { cls: string; path: Path2D; bb: number[] }[]; rivers: { rank: number; path: Path2D; bb: number[] }[]; lakes: { path: Path2D; bb: number[] }[] } | null = null;
   private mountainPattern: CanvasPattern | null = null;
   previewPath: number[] | null = null;
@@ -231,7 +236,7 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     const cap = world.map.provinces[world.state.nations[world.state.player].capital].c;
-    this.cam = { x: cap[0], y: -cap[1] - 220, scale: 0.28 }; // scala Miller: alle latitudini europee 1,5 unità per km
+    this.cam = { x: cap[0], y: -cap[1], scale: 0.28 }; // scala Miller: alle latitudini europee 1,5 unità per km
     const loop = () => {
       if (!this.dirty && this.base && this.base.k !== this.cam.scale && performance.now() - this.lastMove > SETTLE) this.dirty = true;
       if (this.dirty) { this.dirty = false; this.draw(); }
@@ -318,9 +323,11 @@ export class MapView {
   focusSea(id: string, keep = false) {
     const m = this.seas.find((x) => x.id === id);
     if (!m) return;
-    const H = this.canvas.height / this.dpr, target = window.innerWidth < 900 ? H * 0.17 : H / 2;
-    if (keep) { if (window.innerWidth >= 900 || this.worldToScreen(m.x, m.y)[1] < H * 0.28) return; } else this.cam.scale = Math.min(0.3, Math.max(0.05, 75 / m.r));
-    this.cam.x = m.x; this.cam.y = m.y - (target - H / 2) / this.cam.scale;
+    if (keep) {
+      const [w, h] = this.free(), [x, y] = this.worldToScreen(m.x, m.y);
+      if (x > 20 && x < w - 20 && y > 30 && y < h - 20) return;
+    } else this.cam.scale = Math.min(0.3, Math.max(0.05, Math.min(75, ...this.free().map((v) => v * 0.3)) / m.r));
+    this.cam.x = m.x; this.cam.y = m.y;
     this.dirty = true;
   }
 
@@ -385,6 +392,10 @@ export class MapView {
     this.sandPattern = this.ctx.createPattern(c, 'repeat')!;
     return this.sandPattern;
   }
+  /** Ridisegna senza che sia cambiato nulla nel mondo (animazione delle pedine). */
+  redraw() { this.dirty = true; }
+  /** Colore di uno Stato sulla carta: il suo, o quello della carta diplomatica. */
+  private tint(tag: Tag, other = '#aaa'): string { return this.paint && this.world.profiles[tag] ? this.paint.color(tag) : this.world.profiles[tag]?.color ?? other; }
   invalidate() { this.seaInfo = null; this.stamp = ''; this.dirty = true; }
 
   /** Ricalcola confini nazionali ed etichette dopo un cambio di proprietà. */
@@ -454,14 +465,14 @@ export class MapView {
 
   /** Province della vista lontana raggruppate per colore (velatura già mescolata), rifatte quando cambiano i padroni. */
   private loGroups(lod: MapView['lods'][number]): [string, Path2D][] {
-    const s = this.world.state, prof = this.world.profiles, map = this.world.map;
-    const key = s.player + '|' + s.owner.join(',');
+    const s = this.world.state, map = this.world.map;
+    const key = s.player + '|' + (this.paint?.key ?? '') + '|' + s.owner.join(',');
     if (key === lod.groupsKey) return lod.groups;
     const groups = new Map<string, Path2D>();
     for (let i = 0; i < lod.paths.length; i++) {
       const owner = s.owner[i];
-      const base = owner === '' ? (map.provinces[i].impassable ? SAND : NOMANS) : prof[owner]?.color ?? '#aaa';
-      const color = owner === s.player ? base : this.veiled(base);
+      const base = owner === '' ? (map.provinces[i].impassable ? SAND : NOMANS) : this.tint(owner);
+      const color = owner === s.player || this.paint ? base : this.veiled(base);
       let path = groups.get(color);
       if (!path) groups.set(color, (path = new Path2D()));
       path.addPath(lod.paths[i]);
@@ -498,14 +509,28 @@ export class MapView {
     return p;
   }
 
+  /** Punto del mondo al centro geometrico della tela (la camera sta al centro della parte libera). */
+  private get gx() { return this.cam.x + this.inset.right / 2 / this.cam.scale; }
+  private get gy() { return this.cam.y + this.inset.bottom / 2 / this.cam.scale; }
+  setInset(right: number, bottom: number) {
+    if (right === this.inset.right && bottom === this.inset.bottom) return;
+    this.inset = { right, bottom };
+    this.dirty = true;
+  }
+  /** Larghezza e altezza della parte libera. */
+  private free(): [number, number] { return [Math.max(80, this.canvas.width / this.dpr - this.inset.right), Math.max(80, this.canvas.height / this.dpr - this.inset.bottom)]; }
+
   private worldToScreen(x: number, y: number): [number, number] {
     const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
-    return [(nearX(x, this.cam.x) - this.cam.x) * this.cam.scale + W / 2, (y - this.cam.y) * this.cam.scale + H / 2];
+    return [(nearX(x, this.gx) - this.gx) * this.cam.scale + W / 2, (y - this.gy) * this.cam.scale + H / 2];
   }
   private screenToWorld(sx: number, sy: number): [number, number] {
     const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
-    return [(sx - W / 2) / this.cam.scale + this.cam.x, (sy - H / 2) / this.cam.scale + this.cam.y];
+    return [(sx - W / 2) / this.cam.scale + this.gx, (sy - H / 2) / this.cam.scale + this.gy];
   }
+
+  /** Allontana la vista finché la parte libera non mostra almeno `km` in larghezza (mai avvicina). */
+  widen(km: number) { this.cam.scale = Math.min(this.cam.scale, this.free()[0] / km); this.dirty = true; }
 
   centerOn(provinceId: number, scale?: number) {
     const c = this.world.map.provinces[provinceId].c;
@@ -514,20 +539,15 @@ export class MapView {
     this.dirty = true;
   }
 
-  /** Inquadra due province nella parte alta dello schermo (sopra il pannello, su telefono). */
+  /** Inquadra due province nella parte libera dello schermo. */
   focusBetween(a: number, b: number) {
     const pa = this.world.map.provinces[a].c, pb0 = this.world.map.provinces[b].c;
     const pb = [nearX(pb0[0], pa[0]), pb0[1]]; // attraverso il Pacifico se è più corto
-    const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
-    const mobile = window.innerWidth < 900;
-    const usableH = mobile ? H * 0.38 : H * 0.8;
-    const span = Math.max(Math.abs(pa[0] - pb[0]) / (W * 0.8), Math.abs(pa[1] - pb[1]) / usableH, 1 / 1.2);
+    const [w, h] = this.free();
+    const span = Math.max(Math.abs(pa[0] - pb[0]) / (w * 0.8), Math.abs(pa[1] - pb[1]) / (h * 0.7), 1 / 1.2);
     this.cam.scale = Math.min(this.cam.scale, 1 / span);
     this.cam.x = (pa[0] + pb[0]) / 2;
-    const midY = -(pa[1] + pb[1]) / 2;
-    // il punto medio va al centro dell'area visibile
-    const targetScreenY = mobile ? H * 0.22 : H / 2;
-    this.cam.y = midY - (targetScreenY - H / 2) / this.cam.scale;
+    this.cam.y = -(pa[1] + pb[1]) / 2;
     this.dirty = true;
   }
 
@@ -561,12 +581,12 @@ export class MapView {
     if (!this.stamp) this.stamp = this.world.state.owner.join() + '|' + this.world.state.controller.join();
     let seas = '';
     if (this.showSeas) for (const [id, v] of this.seaData()) seas += id + v.powers.slice(0, 2).map((x) => x.tag + x.power).join();
-    return [this.world.state.player, this.showEthnic, this.showRelief, this.selectedSea, this.highlight ? [...this.highlight].join() : '', seas, this.stamp].join('|');
+    return [this.world.state.player, this.paint?.key ?? '', this.showEthnic, this.showRelief, this.selectedSea, this.highlight ? [...this.highlight].join() : '', seas, this.stamp].join('|');
   }
 
   /** Porta sullo schermo il fondo già dipinto, spostato e scalato; lo ridipinge solo se non basta più. */
   private blitBase(W: number, H: number) {
-    const { x, y, scale: k } = this.cam, key = this.baseKey();
+    const x = this.gx, y = this.gy, k = this.cam.scale, key = this.baseKey();
     let b = this.base;
     const moving = performance.now() - this.lastMove < SETTLE;
     const covers = (q: NonNullable<typeof b>) => {
@@ -650,8 +670,8 @@ export class MapView {
           continue;
         }
         if (!grouped) {
-          const c = owner === '' ? (pv.impassable ? SAND : NOMANS) : prof[owner]?.color ?? '#aaa';
-          ctx.fillStyle = owner === s.player ? c : this.veiled(c);
+          const c = owner === '' ? (pv.impassable ? SAND : NOMANS) : this.tint(owner);
+          ctx.fillStyle = owner === s.player || this.paint ? c : this.veiled(c);
           ctx.fill(P[i]);
         }
         if (pv.impassable) {
@@ -661,7 +681,7 @@ export class MapView {
           ctx.fill(P[i]);
         }
         if (ctrl !== owner) {
-          const pat = this.hatch(prof[ctrl]?.color ?? '#000');
+          const pat = this.hatch(this.tint(ctrl, '#000'));
           pat.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0]));
           ctx.fillStyle = pat;
           ctx.fill(P[i]);
@@ -726,8 +746,9 @@ export class MapView {
       (lod ? lod.national : this.national).stroke(ctx, vx0, vy0, vx1, vy1);
       // regioni del deserto: contorno tratteggiato color sabbia bruciata
       ctx.strokeStyle = 'rgba(128,88,34,0.75)';
-      ctx.lineWidth = 2.4 / k;
-      ctx.setLineDash([10 / k, 5 / k]);
+      // da lontano un'oasi è più piccola di un trattino: linea intera e sottile
+      ctx.lineWidth = (k < 0.16 ? 1.1 : 2.4) / k;
+      if (k >= 0.16) ctx.setLineDash([10 / k, 5 / k]);
       (lod ? lod.regionBorder : this.regionBorder).stroke(ctx, vx0, vy0, vx1, vy1);
       ctx.setLineDash([]);
       // piste carovaniere: un filo tenue per la continuita, puntini radi per la pista,
@@ -759,7 +780,6 @@ export class MapView {
   private draw() {
     const ctx = this.ctx;
     const s = this.world.state;
-    const prof = this.world.profiles;
     const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // mare con leggera vignettatura
@@ -774,7 +794,7 @@ export class MapView {
     this.blitBase(W, H);
     const offs = [-WRAP_KM, 0, WRAP_KM].filter((o) => this.frame.x1 + o > sx0 && this.frame.x0 + o < sx1);
     for (const off of offs) {
-      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (this.cam.x - off) * k), this.dpr * (H / 2 - this.cam.y * k));
+      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (this.gx - off) * k), this.dpr * (H / 2 - this.gy * k));
       ctx.lineJoin = 'round';
       if (this.selectedProvince !== null) {
         ctx.strokeStyle = BRASS;
@@ -821,11 +841,11 @@ export class MapView {
       ctx.setLineDash([]);
     }
     // per ultima la cornice (solo a nord e a sud: a est e a ovest la mappa continua)
-    ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - this.cam.x * k), this.dpr * (H / 2 - this.cam.y * k));
+    ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - this.gx * k), this.dpr * (H / 2 - this.gy * k));
     this.drawFrame(ctx, sx0, vy0, sx1, vy1, k);
     // per le etichette e le pedine (coordinate di schermo) conta la copia più vicina al centro della vista
     const visible = (i: number) => {
-      const b = i * 4, o = nearX(this.bboxes[b], this.cam.x) - this.bboxes[b];
+      const b = i * 4, o = nearX(this.bboxes[b], this.gx) - this.bboxes[b];
       return !(this.bboxes[b + 2] + o < sx0 || this.bboxes[b] + o > sx1 || this.bboxes[b + 3] < vy0 || this.bboxes[b + 1] > vy1);
     };
 
@@ -849,11 +869,12 @@ export class MapView {
       // nomi delle province: da lontano solo le più estese, senza sovrapposizioni
       const minArea = k < 0.633 ? 4500 : k < 0.867 ? 2000 : 0;
       const taken: number[][] = [];
+      const held = new Set(s.units.map((u) => u.location)); // sotto una pedina il nome scende, per non coprirne la forza
       ctx.font = '500 11px "Alegreya Sans", sans-serif';
       ctx.fillStyle = 'rgba(31,42,51,0.75)';
       const order = this.world.map.provinces.filter((p) => visible(p.id) && p.area >= minArea && !p.tiny).sort((a, b) => b.area - a.area);
       for (const p of order) {
-        const [x, y] = this.worldToScreen(p.c[0], -p.c[1]);
+        const [x, y1] = this.worldToScreen(p.c[0], -p.c[1]), y = held.has(p.id) ? y1 + 11 : y1;
         const tw = ctx.measureText(placeName(p)).width;
         const box = [x - tw / 2 - 3, y + 9, x + tw / 2 + 3, y + 23];
         if (taken.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
@@ -938,11 +959,11 @@ export class MapView {
       const [x, y] = this.worldToScreen(p.c[0], -p.c[1]);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       const r = k < 0.2 ? 3.5 : 5.5;
-      ctx.fillStyle = prof[s.owner[id]]?.color ?? '#aaa';
+      ctx.fillStyle = this.tint(s.owner[id]);
       ctx.strokeStyle = this.selectedProvince === id ? BRASS : INK;
       ctx.lineWidth = this.selectedProvince === id ? 3 : 1.4;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (s.controller[id] !== s.owner[id]) { ctx.fillStyle = prof[s.controller[id]]?.color ?? '#000'; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fill(); }
+      if (s.controller[id] !== s.owner[id]) { ctx.fillStyle = this.tint(s.controller[id], '#000'); ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fill(); }
       if (k >= 0.333) { ctx.font = '500 10px "Alegreya Sans", sans-serif'; ctx.fillStyle = 'rgba(31,42,51,0.8)'; ctx.fillText(placeName(p), x, y + r + 8); }
     }
 
@@ -953,7 +974,7 @@ export class MapView {
       if (key >= 0 && !u.move?.progress) { const l = stacks.get(key) ?? []; l.push(u); stacks.set(key, l); }
     }
     const offset = (u: Unit) => { const l = stacks.get(u.location); if (!l || this.override || u.move?.progress) return 0; return l.indexOf(u); };
-    const showAll = k > 0.2;
+    const showAll = k > 0.2 && !this.paint; // sulla carta diplomatica contano i colori
     for (const u of s.units) {
       if (!showAll && u.nation !== s.player) continue;
       const [x, y] = this.unitScreenPos(u);
@@ -1032,12 +1053,12 @@ export class MapView {
     // zoom minimo: il giro del mondo intero sta nella larghezza dello schermo (mai due volte la stessa terra)
     const min = W / WRAP_KM;
     if (this.cam.scale < min) this.cam.scale = min;
-    const hh = H / 2 / this.cam.scale;
+    const hh = (H - this.inset.bottom) / 2 / this.cam.scale;
     // in orizzontale la mappa continua: la camera resta nel giro [SEAM_X, SEAM_X + WRAP_KM)
     this.cam.x = SEAM_X + (((this.cam.x - SEAM_X) % WRAP_KM) + WRAP_KM) % WRAP_KM;
     // in verticale al bordo si vede una fascia di cornice (fino al 15% dello schermo); se la vista è più alta
     // della mappa, la mappa sta al centro
-    const my = (H * 0.15) / this.cam.scale;
+    const my = ((H - this.inset.bottom) * 0.15) / this.cam.scale;
     this.cam.y = hh * 2 >= eh + 2 * my ? (f.y0 + f.y1) / 2 : Math.min(f.y1 - hh + my, Math.max(f.y0 + hh - my, this.cam.y));
   }
 
@@ -1073,7 +1094,7 @@ export class MapView {
     const s = this.world.state;
     let best: Unit | null = null, bd = 20;
     for (const u of s.units) {
-      if (this.cam.scale <= 0.2 && u.nation !== s.player) continue;
+      if ((this.cam.scale <= 0.2 || this.paint) && u.nation !== s.player) continue;
       const [x, y] = this.unitScreenPos(u);
       const d = Math.hypot(x - sx, y - sy);
       if (d < bd || (d === bd && u.nation === s.player)) { bd = d; best = u; }

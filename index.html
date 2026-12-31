@@ -12,7 +12,7 @@
   <main id="start" class="start">
     <div class="start-box">
       <h1>Regnum Historia</h1>
-      <p class="start-sub">Europa e Mediterraneo, dal 1° gennaio 1881. Una nazione, un governo, il resto del mondo che risponde.</p>
+      <p class="start-sub">Il mondo dal 1° gennaio 1881. Una nazione, un governo, e tutti gli altri che rispondono.</p>
       <p id="start-status" class="sub">Preparazione della carta…</p>
       <div id="start-actions" class="start-actions"></div>
     </div>
@@ -32,11 +32,12 @@
 
     <canvas id="map" class="map" aria-label="Carta politica"></canvas>
     <div id="hint" class="hint is-hidden"></div>
-    <button id="relief-btn" class="map-chip" aria-pressed="false">Rilievi e fiumi</button>
-    <button id="res-btn" class="map-chip chip-2" aria-pressed="false">Risorse</button>
-      <button id="works-btn" class="map-chip chip-3" aria-pressed="false">Opere</button>
-      <button id="eth-btn" class="map-chip chip-4" aria-pressed="false">Etnie</button>
-      <button id="sea-btn" class="map-chip chip-5" aria-pressed="false">Mari</button>
+    <button id="map-btn" class="map-chip" aria-expanded="false" aria-controls="map-menu" aria-label="Scegli la carta">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m3 7 9-4.5L21 7l-9 4.5L3 7Zm0 5 9 4.5 9-4.5M3 17l9 4.5 9-4.5"/></svg>
+      <span id="map-btn-text">Carta</span>
+    </button>
+    <div id="map-menu" class="map-menu" hidden></div>
+    <div id="legend" class="legend" hidden></div>
 
     <section id="sheet" class="sheet" aria-live="polite">
       <div class="sheet-head">
@@ -54,6 +55,12 @@
       <button id="end-turn" class="end-turn">Fine settimana</button>
     </nav>
   </div>
+
+  <div id="scrim" class="scrim"></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-label="Impostazioni" inert>
+    <div class="sheet-head"><h2>Impostazioni</h2><button id="drawer-close" class="icon-btn" aria-label="Chiudi le impostazioni">✕</button></div>
+    <div id="drawer-body" class="sheet-body"></div>
+  </aside>
 
   <div id="overlay" class="overlay is-hidden" role="status">
     <div class="overlay-box"><div class="spinner" aria-hidden="true"></div><p id="overlay-text"></p></div>

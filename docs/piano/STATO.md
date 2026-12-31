@@ -1,11 +1,11 @@
 # Stato del lavoro
 
-Aggiornato al 31 dicembre 2026: **fase D finita** (mare, alleanze e crisi, riserva, agenda, chiave cifrata). Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
+Aggiornato al 31 dicembre 2026: **prestazioni e interfaccia rifatte** (corte 11); la fase D è finita. Si aggiorna alla fine di ogni blocco (vedi `README.md`, sezione 6).
 
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.116 (fase D finita: #59-#62); la successiva porta solo fonti e riserve ricontrollate.
+- **Ultima release**: v0.1.118 (prestazioni, #64); la successiva porta la corte 11.
 - **Prossimo**: rivedere col giocatore le scelte dei blocchi D2-D5 (sono elencate in ogni scheda), poi i sospesi: ultimo elenco in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md)
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
@@ -15,13 +15,17 @@ Le 600 province con un punto cardinale o un numero nel nome hanno ora un nome mo
 giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza per voce in `docs/dati/nomi-province.csv`
 (298 verificate su GeoNames o Natural Earth, 213 toponimi scelti a mano, 89 in terre senza centri: da ricontrollare).
 
+## Prestazioni e interfaccia (31 dicembre 2026)
+
+- **Mappa** (#64): il fondo si dipinge su una tela più grande dello schermo (`paintBase`, `blitBase` in `mapview.ts`) e trascinando si sposta quella. Chi aggiunge qualcosa di disegnato nel fondo lo metta anche in `baseKey()`, altrimenti non si aggiorna.
+- **Turno** (#64): da 195 a 117 ms di media. Per ottimizzare senza cambiare il gioco: `scripts/sim/profilo.mts` (dove va il tempo) e `scripts/sim/impronta.mts` (stesse righe prima e dopo).
+- **Interfaccia** (corte 11, `docs/corti/11-interfaccia-2/verdetto.md`): l'aspetto si decide solo in `src/ui/layout.ts`; carta diplomatica in `src/ui/diplo-map.ts`; impostazioni in `src/ui/settings-view.ts`; «Leggi e decreti» separate dal Bilancio.
+
 ## PR aperte
 
-| PR | ramo → base | contenuto | da fare |
-|---|---|---|---|
-| dati | `dati/fonti-d2-d3` → `main` | fonti di trattati, crisi e riserve | si unisce col controllo verde |
+Nessuna, a parte quella della corte 11 finché il controllo non è verde.
 
-Le PR #28-#62 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#64 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
