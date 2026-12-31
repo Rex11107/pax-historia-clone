@@ -5,7 +5,7 @@ Aggiornato al 31 dicembre 2026: **prestazioni e interfaccia rifatte** (corte 11)
 ## In breve
 
 - **Gioco**: Regnum Historia, grande strategia dal 1° gennaio 1881. TypeScript, Vite, Capacitor; APK nelle Releases.
-- **Ultima release**: v0.1.118 (prestazioni, #64); la successiva porta la corte 11.
+- **Ultima release**: v0.1.121 (prestazioni #64, corte 11 #65, firma dell'APK #66). Fino alla v0.1.118 ogni versione aveva una firma diversa: per passare alla v0.1.120 o dopo serve disinstallare una volta, esportando prima la partita. La chiave sta nella cache di Actions, che può scadere dopo 7 giorni senza build: la soluzione definitiva sono i segreti `ANDROID_KEYSTORE_*`, già previsti dal workflow.
 - **Prossimo**: rivedere col giocatore le scelte dei blocchi D2-D5 (sono elencate in ogni scheda), poi i sospesi: ultimo elenco in [`D-sistemi-nuovi.md`](blocchi/D-sistemi-nuovi.md)
 
 ## Nomi delle province (ramo `dati/nomi`, 28 dicembre 2026)
@@ -23,9 +23,9 @@ giocatore usa `placeName`, chi confronta province usa `p.name`. Fonte e certezza
 
 ## PR aperte
 
-Nessuna, a parte quella della corte 11 finché il controllo non è verde.
+Nessuna.
 
-Le PR #28-#64 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
+Le PR #28-#66 sono unite (A1 e A2 sono in `main` dalla #31, A3 dalla #33, B1-B4 dalla #34 alla #37, fase C dalla #38).
 
 ## Blocchi
 
