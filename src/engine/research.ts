@@ -300,7 +300,7 @@ export function siteLots(w: World, p: number): ResourceId[] {
   // un giacimento aggiunge un lotto anche dove la provincia ha già quella risorsa (corte 04, capo 7): la minette
   // lorenese, Kiruna, Grozny e Maikop cadevano in province che il ferro o il petrolio li avevano già, e restavano inerti
   const year = dateOf(w.state.day).getUTCFullYear();
-  const out = l.filter(([r, id]) => (id.startsWith('@') ? year >= Number(id.slice(1)) : knows(w, ctrl, id))).map(([r]) => r);
+  const out = l.filter(([, id]) => (id.startsWith('@') ? year >= Number(id.slice(1)) : knows(w, ctrl, id))).map(([r]) => r);
   return out;
 }
 

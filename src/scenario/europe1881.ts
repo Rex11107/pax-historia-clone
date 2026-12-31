@@ -175,5 +175,3 @@ export const INITIAL_OPINIONS: [string, string, number][] = [
   ...ASIA_OPINIONS,
   ...AMERICAS_OPINIONS,
 ];
-
-export const SCENARIO_START = { year: 1881, month: 1, day: 1 };

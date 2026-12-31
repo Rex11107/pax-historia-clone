@@ -226,12 +226,13 @@ export function resourceValue(r: ResourceId, industry: number): number {
  * provincia (il peso coloniale: l'oro della Costa d'Oro o il tè di Ceylon finivano nei bilanci delle colonie,
  * non in quello di Londra). Il conteggio resta pieno: la risorsa c'è, e conta per sapere se manca.
  */
-export function nationResources(map: GameMap, res: ResourceId[][], controller: Tag[], owner: Tag[], tag: Tag, industry: number, extra?: (i: number) => ResourceId[], weight?: (i: number) => number, extraWeight?: (i: number, total: number) => number) {
+export function nationResources(res: ResourceId[][], controller: Tag[], owner: Tag[], tag: Tag, industry: number, extra?: (i: number) => ResourceId[], weight?: (i: number) => number, extraWeight?: (i: number, total: number) => number, among?: number[]) {
   const count: Partial<Record<ResourceId, number>> = {};
   /** lotti pesati col peso coloniale: quanto vale davvero per le casse ciò che si possiede */
   const weighted: Partial<Record<ResourceId, number>> = {};
   let income = 0;
-  for (let i = 0; i < res.length; i++) {
+  for (let j = 0, n = among ? among.length : res.length; j < n; j++) {
+    const i = among ? among[j] : j; // `among`: le province da guardare, se chi chiama ne ha già l'indice
     if (controller[i] !== tag) continue;
     const occupied = owner[i] !== tag;
     const wt = weight ? weight(i) : 1;

@@ -12,6 +12,7 @@ import { placeName } from '../scenario/nomiProvince';
 import { navyOf, seaPowers } from '../engine/navy';
 import { seaName, SEAS } from '../engine/seas';
 import type { Tag } from '../engine/types';
+import { boxOf, Strokes, type Box } from './strokes';
 
 export const INK = '#1f2a33';
 const SEA = '#c4d3d4';
@@ -20,7 +21,11 @@ const FRAME = '#26303b'; // fuori dalla mappa
 // livelli semplificati della vista da lontano: [scala sotto cui si usano, km fra due punti tenuti negli archi].
 // Il secondo serve alla vista del mondo intero (1 pixel ≈ 100 km), dove anche 6 km sono decine di punti per pixel
 // e la sola costa costava 200 ms per fotogramma sul telefono.
-const LODS: [number, number][] = [[0.1, 6], [0.03, 25]];
+const LODS: [number, number][] = [[0.4, 2], [0.1, 6], [0.03, 25]];
+// Il fondo (terre, confini, fiumi) si dipinge una volta su una tela più grande dello schermo di questo fattore; mentre si
+// trascina o si pizzica si sposta la tela già dipinta, e si ridipinge nitida quando le dita si fermano (SETTLE ms).
+const MARGIN = 1.4;
+const SETTLE = 130;
 const FRAME_LINE = '#8c7b56';
 const BRASS = '#b08d3c';
 const WAX = '#8e2430';
@@ -78,11 +83,16 @@ export class MapView {
   /** Limite reale della mappa (coordinate di disegno): oltre c'è la cornice e la telecamera non ci va. */
   private frame = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private arcPaths: Path2D[] = [];
-  private coast = new Path2D();
-  private national = new Path2D();
+  private arcBoxes: Box[] = [];
+  private coast = new Strokes();
+  private national = new Strokes();
   // livelli semplificati per la vista da lontano (LODS): stessi archi condivisi, meno punti
-  private lods: { k: number; paths: Path2D[]; arcPaths: Path2D[]; coast: Path2D; national: Path2D; regionBorder: Path2D; groupsKey: string; groups: [string, Path2D][] }[] = [];
-  private internal = new Path2D();
+  private lods: { k: number; paths: Path2D[]; arcPaths: Path2D[]; coast: Strokes; national: Strokes; regionBorder: Strokes; groupsKey: string; groups: [string, Path2D][] }[] = [];
+  private internal = new Strokes();
+  /** fondo già dipinto: tela, camera con cui è stata dipinta e chiave di ciò che mostra */
+  private base: { c: HTMLCanvasElement; x: number; y: number; k: number; W: number; H: number; key: string } | null = null;
+  private stamp = '';
+  private lastMove = 0;
   private hatches = new Map<string, CanvasPattern>();
   private hit: CanvasRenderingContext2D;
   private dirty = true;
@@ -96,7 +106,7 @@ export class MapView {
   showWorks = false;
   /** mappa etnica: le province prendono il colore della maggioranza (tratteggio se sotto il 50%) */
   showEthnic = false;
-  private phys: { relief: { cls: string; path: Path2D; bb: number[] }[]; rivers: { rank: number; path: Path2D; bb: number[] }[]; lakes: Path2D } | null = null;
+  private phys: { relief: { cls: string; path: Path2D; bb: number[] }[]; rivers: { rank: number; path: Path2D; bb: number[] }[]; lakes: { path: Path2D; bb: number[] }[] } | null = null;
   private mountainPattern: CanvasPattern | null = null;
   previewPath: number[] | null = null;
   /** tratto per mare del percorso in anteprima (rotta fra le zone di mare) */
@@ -111,10 +121,10 @@ export class MapView {
   /** canali (Suez): sempre visibili, disegnati come acqua */
   private canals: { name: string; path: Path2D; mid: [number, number] }[] = [];
   /** regioni del deserto: contorno e nome */
-  private regionBorder = new Path2D();
+  private regionBorder = new Strokes();
   private regionLabels: { text: string; x: number; y: number; size: number }[] = [];
   /** piste carovaniere */
-  private routes = new Path2D();
+  private routes = new Strokes();
   /** estremita delle piste, cioe le oasi: disegnate come nodi quando lo zoom lo consente */
   private routeEnds: [number, number][] = [];
   private sandPattern: CanvasPattern | null = null;
@@ -122,7 +132,7 @@ export class MapView {
   showSeas = false;
   selectedSea: string | null = null;
   private seas: SeaShape[] = [];
-  private seaLines = new Path2D();
+  private seaLines = new Strokes();
   private seaInfo: Map<string, { powers: { tag: Tag; power: number }[]; counters: SeaCounter[] }> | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private cb: MapCallbacks) {
@@ -160,7 +170,8 @@ export class MapView {
       for (let i = 0; i < a.length; i += 2) if (i === 0) p.moveTo(a[i], a[i + 1]); else p.lineTo(a[i], a[i + 1]);
       return p;
     });
-    world.map.data.arcSides.forEach(([a, b], i) => { if (b < 0) this.coast.addPath(this.arcPaths[i]); });
+    this.arcBoxes = arcs.map((a) => boxOf(a));
+    world.map.data.arcSides.forEach(([, b], i) => { if (b < 0) this.coast.add(this.arcPaths[i], this.arcBoxes[i]); });
     // da lontano migliaia di province a piena risoluzione rallentano il telefono: archi sfoltiti (un punto ogni
     // tol km, estremi sempre tenuti, così province vicine e confini restano agganciati)
     for (const [lk, tol] of LODS) {
@@ -183,14 +194,14 @@ export class MapView {
         }
         return path;
       });
-      const coast = new Path2D();
-      world.map.data.arcSides.forEach(([a, b], i) => { if (b < 0) coast.addPath(arcPaths[i]); });
-      this.lods.push({ k: lk, paths, arcPaths, coast, national: new Path2D(), regionBorder: new Path2D(), groupsKey: '', groups: [] });
+      const coast = new Strokes();
+      world.map.data.arcSides.forEach(([, b], i) => { if (b < 0) coast.add(arcPaths[i], this.arcBoxes[i]); });
+      this.lods.push({ k: lk, paths, arcPaths, coast, national: new Strokes(), regionBorder: new Strokes(), groupsKey: '', groups: [] });
     }
     this.tiny = world.map.provinces.filter((p) => p.tiny).map((p) => p.id);
     // regioni del deserto (Sahara, Deserto Libico…): province maggiori che ne contengono altre
     const reg = (i: number) => (i >= 0 ? world.map.provinces[i].region : undefined);
-    world.map.data.arcSides.forEach(([a, b], i) => { if (b >= 0 && (reg(a) || reg(b)) && reg(a) !== reg(b)) { this.regionBorder.addPath(this.arcPaths[i]); for (const l of this.lods) l.regionBorder.addPath(l.arcPaths[i]); } });
+    world.map.data.arcSides.forEach(([a, b], i) => { if (b >= 0 && (reg(a) || reg(b)) && reg(a) !== reg(b)) { this.regionBorder.add(this.arcPaths[i], this.arcBoxes[i]); for (const l of this.lods) l.regionBorder.add(l.arcPaths[i], this.arcBoxes[i]); } });
     const byRegion = new Map<string, { x: number; y: number; a: number }>();
     for (const p of world.map.provinces) {
       if (!p.region) continue;
@@ -202,7 +213,7 @@ export class MapView {
     this.routeEnds = [];
     for (const r of world.map.data.routes ?? []) {
       const [pts] = decodeArcs({ arcs: [r.pts] } as MapData);
-      if (pts.length >= 4) smoothPath(this.routes, pts);
+      if (pts.length >= 4) { const p = new Path2D(); smoothPath(p, pts); this.routes.add(p, boxOf(pts)); }
       if (pts.length >= 2) {
         this.routeEnds.push([pts[0], pts[1]]);
         this.routeEnds.push([pts[pts.length - 2], pts[pts.length - 1]]);
@@ -221,7 +232,11 @@ export class MapView {
     this.resize();
     const cap = world.map.provinces[world.state.nations[world.state.player].capital].c;
     this.cam = { x: cap[0], y: -cap[1] - 220, scale: 0.28 }; // scala Miller: alle latitudini europee 1,5 unità per km
-    const loop = () => { if (this.dirty) { this.dirty = false; this.draw(); } requestAnimationFrame(loop); };
+    const loop = () => {
+      if (!this.dirty && this.base && this.base.k !== this.cam.scale && performance.now() - this.lastMove > SETTLE) this.dirty = true;
+      if (this.dirty) { this.dirty = false; this.draw(); }
+      requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   }
 
@@ -242,13 +257,12 @@ export class MapView {
         if (close) p.closePath();
       };
       const nb = () => [Infinity, Infinity, -Infinity, -Infinity];
-      const lakes = new Path2D();
-      for (const l of d.lakes) for (const r of l.rings) toPath(r, true, lakes, nb());
       this.phys = {
-        lakes,
+        lakes: d.lakes.map((l) => { const p = new Path2D(), bb = nb(); for (const ring of l.rings) toPath(ring, true, p, bb); return { path: p, bb }; }),
         relief: d.relief.map((r) => { const p = new Path2D(), bb = nb(); for (const ring of r.rings) toPath(ring, true, p, bb); return { cls: r.cls, path: p, bb }; }),
         rivers: d.rivers.map((r) => { const p = new Path2D(), bb = nb(); toPath(r.pts, false, p, bb); return { rank: r.rank, path: p, bb }; }),
       };
+      this.base = null;
       this.dirty = true;
     } catch { /* il gioco funziona anche senza */ }
   }
@@ -258,8 +272,13 @@ export class MapView {
     try {
       const d = await (await fetch(url)).json() as { ids: string[]; arcs: number[][]; seen: number[]; rings: number[][][]; label: [number, number, number][] };
       const arcs = d.arcs.map((a) => { const o = a.slice(); for (let i = 2; i < o.length; i++) o[i] += o[i - 2]; return o; });
-      this.seaLines = new Path2D();
-      arcs.forEach((a, k) => { if (d.seen[k]) for (let i = 0; i < a.length; i += 2) if (i) this.seaLines.lineTo(a[i], a[i + 1]); else this.seaLines.moveTo(a[i], a[i + 1]); });
+      this.seaLines = new Strokes();
+      arcs.forEach((a, k) => {
+        if (!d.seen[k]) return;
+        const p = new Path2D();
+        for (let i = 0; i < a.length; i += 2) if (i) p.lineTo(a[i], a[i + 1]); else p.moveTo(a[i], a[i + 1]);
+        this.seaLines.add(p, boxOf(a));
+      });
       this.seas = d.ids.map((id, s) => {
         const path = new Path2D();
         for (const ring of d.rings[s]) {
@@ -275,6 +294,7 @@ export class MapView {
         const [x, y, r] = d.label[s];
         return { id, path, lines, x, y, r };
       });
+      this.base = null;
       this.dirty = true;
     } catch { /* senza i confini restano la terra e le liste della scheda Marina */ }
   }
@@ -365,19 +385,21 @@ export class MapView {
     this.sandPattern = this.ctx.createPattern(c, 'repeat')!;
     return this.sandPattern;
   }
-  invalidate() { this.seaInfo = null; this.dirty = true; }
+  invalidate() { this.seaInfo = null; this.stamp = ''; this.dirty = true; }
 
   /** Ricalcola confini nazionali ed etichette dopo un cambio di proprietà. */
   refreshPolitical() {
     this.seaInfo = null;
+    this.stamp = '';
+    this.base = null;
     const s = this.world.state;
-    this.national = new Path2D();
-    for (const l of this.lods) l.national = new Path2D();
-    this.internal = new Path2D();
+    this.national = new Strokes();
+    for (const l of this.lods) l.national = new Strokes();
+    this.internal = new Strokes();
     this.world.map.data.arcSides.forEach(([a, b], i) => {
       if (b < 0) return;
-      if (s.owner[a] !== s.owner[b]) { this.national.addPath(this.arcPaths[i]); for (const l of this.lods) l.national.addPath(l.arcPaths[i]); }
-      else this.internal.addPath(this.arcPaths[i]);
+      if (s.owner[a] !== s.owner[b]) { this.national.add(this.arcPaths[i], this.arcBoxes[i]); for (const l of this.lods) l.national.add(l.arcPaths[i], this.arcBoxes[i]); }
+      else this.internal.add(this.arcPaths[i], this.arcBoxes[i]);
     });
     // etichette: nel blocco di territorio contiguo che contiene la capitale (la Francia in Francia, non in Algeria);
     // i grandi possedimenti staccati (l'India britannica) hanno un'etichetta propria
@@ -422,6 +444,7 @@ export class MapView {
   }
 
   private resize() {
+    this.base = null;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     const r = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
@@ -533,28 +556,50 @@ export class MapView {
     return this.worldToScreen(p[0], p[1]);
   }
 
-  private draw() {
-    const ctx = this.ctx;
-    const s = this.world.state;
-    const prof = this.world.profiles;
-    const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // mare con leggera vignettatura
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.8);
-    g.addColorStop(0, SEA); g.addColorStop(1, SEA_DEEP);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+  /** Tutto ciò da cui dipende il fondo, camera a parte. Padroni e controllori si rileggono solo dopo un `invalidate`. */
+  private baseKey(): string {
+    if (!this.stamp) this.stamp = this.world.state.owner.join() + '|' + this.world.state.controller.join();
+    let seas = '';
+    if (this.showSeas) for (const [id, v] of this.seaData()) seas += id + v.powers.slice(0, 2).map((x) => x.tag + x.power).join();
+    return [this.world.state.player, this.showEthnic, this.showRelief, this.selectedSea, this.highlight ? [...this.highlight].join() : '', seas, this.stamp].join('|');
+  }
 
-    this.clampCam(W, H);
-    const k = this.cam.scale;
-    const [sx0, vy0] = this.screenToWorld(0, 0), [sx1, vy1] = this.screenToWorld(W, H);
+  /** Porta sullo schermo il fondo già dipinto, spostato e scalato; lo ridipinge solo se non basta più. */
+  private blitBase(W: number, H: number) {
+    const { x, y, scale: k } = this.cam, key = this.baseKey();
+    let b = this.base;
+    const moving = performance.now() - this.lastMove < SETTLE;
+    const covers = (q: NonNullable<typeof b>) => {
+      const z = k / q.k, dx = Math.abs(nearX(q.x, x) - x) * k, dy = Math.abs(q.y - y) * k;
+      return (q.W * z) / 2 - dx >= W / 2 - 1 && (q.H * z) / 2 - dy >= H / 2 - 1 && z < 2.5;
+    };
+    if (!b || b.key !== key || !covers(b) || (b.k !== k && !moving)) {
+      const c = b?.c ?? document.createElement('canvas');
+      // su schermi molto grandi un margine più stretto: la tela non deve pesare più di una sessantina di megabyte
+      const m = this.canvas.width * this.canvas.height > 6e6 ? 1.15 : MARGIN;
+      const w = Math.round(this.canvas.width * m), h = Math.round(this.canvas.height * m);
+      const g = c.getContext('2d')!;
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); }
+      b = this.base = { c, x, y, k, W: w / this.dpr, H: h / this.dpr, key };
+      this.paintBase(g, x, y, k, b.W, b.H);
+    }
+    const z = k / b.k, w = b.c.width * z, h = b.c.height * z;
+    const px = this.canvas.width / 2 + (nearX(b.x, x) - x) * k * this.dpr - w / 2, py = this.canvas.height / 2 + (b.y - y) * k * this.dpr - h / 2;
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (z === 1) this.ctx.drawImage(b.c, Math.round(px), Math.round(py)); else this.ctx.drawImage(b.c, px, py, w, h);
+  }
+
+  /** Dipinge il fondo (mari, terre, confini, fiumi, piste) per una camera qualsiasi: `W`×`H` pixel, centro (cx, cy). */
+  private paintBase(ctx: CanvasRenderingContext2D, cx: number, cy: number, k: number, W: number, H: number) {
+    const s = this.world.state, prof = this.world.profiles;
+    const sx0 = cx - W / 2 / k, sx1 = cx + W / 2 / k, vy0 = cy - H / 2 / k, vy1 = cy + H / 2 / k;
     let lod: MapView['lods'][number] | undefined;
     for (const l of this.lods) if (k < l.k) lod = l;
     const lo = !!lod, P = lod ? lod.paths : this.paths;
     // la mappa si ripete in orizzontale (WRAP_KM): si disegnano le copie che cadono nella vista, al massimo due
     const offs = [-WRAP_KM, 0, WRAP_KM].filter((o) => this.frame.x1 + o > sx0 && this.frame.x0 + o < sx1);
     for (const off of offs) {
-      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (this.cam.x - off) * k), this.dpr * (H / 2 - this.cam.y * k));
+      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (cx - off) * k), this.dpr * (H / 2 - cy * k));
       const vx0 = sx0 - off, vx1 = sx1 - off;
       const visible = (i: number) => !(this.bboxes[i * 4 + 2] < vx0 || this.bboxes[i * 4] > vx1 || this.bboxes[i * 4 + 3] < vy0 || this.bboxes[i * 4 + 1] > vy1);
 
@@ -573,7 +618,7 @@ export class MapView {
       ctx.strokeStyle = this.showSeas ? 'rgba(28,68,98,0.75)' : 'rgba(28,68,98,0.5)';
       ctx.lineWidth = (this.showSeas ? 1.5 : 1.1) / k;
       ctx.setLineDash([7 / k, 4 / k]);
-      ctx.stroke(this.seaLines);
+      this.seaLines.stroke(ctx, vx0, vy0, vx1, vy1);
       ctx.setLineDash([]);
       if (chosen) { ctx.strokeStyle = BRASS; ctx.lineWidth = 3 / k; ctx.stroke(chosen.path); }
 
@@ -581,7 +626,7 @@ export class MapView {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 7 / k;
       ctx.lineJoin = 'round';
-      ctx.stroke(lod ? lod.coast : this.coast);
+      (lod ? lod.coast : this.coast).stroke(ctx, vx0, vy0, vx1, vy1);
 
       // da lontano le province dello stesso colore si riempiono in un colpo solo: con 4500 riempimenti separati
       // la vista del mondo costava 230 ms per fotogramma, con un riempimento per colore pochi millisecondi
@@ -605,7 +650,8 @@ export class MapView {
           continue;
         }
         if (!grouped) {
-          ctx.fillStyle = owner === '' ? (pv.impassable ? SAND : NOMANS) : prof[owner]?.color ?? '#aaa';
+          const c = owner === '' ? (pv.impassable ? SAND : NOMANS) : prof[owner]?.color ?? '#aaa';
+          ctx.fillStyle = owner === s.player ? c : this.veiled(c);
           ctx.fill(P[i]);
         }
         if (pv.impassable) {
@@ -624,7 +670,7 @@ export class MapView {
       }
       // velatura carta: le terre del giocatore restano piene, le altre leggermente schiarite
       ctx.fillStyle = 'rgba(238,240,234,0.18)';
-      if (!lo || this.showEthnic) for (let i = 0; i < this.paths.length; i++) if (visible(i) && s.owner[i] !== s.player) ctx.fill(P[i]);
+      if (this.showEthnic) for (let i = 0; i < this.paths.length; i++) if (visible(i) && s.owner[i] !== s.player) ctx.fill(P[i]);
 
       // laghi, rilievi, fiumi
       if (this.phys) {
@@ -643,7 +689,7 @@ export class MapView {
           }
         }
         ctx.fillStyle = SEA;
-        ctx.fill(this.phys.lakes);
+        for (const l of this.phys.lakes) if (inView(l.bb)) ctx.fill(l.path);
         const maxRank = this.showRelief ? (k > 0.4 ? 12 : 10) : k > 0.6 ? 9 : k > 0.3 ? 7 : 5;
         ctx.strokeStyle = this.showRelief ? 'rgba(52,104,150,0.9)' : 'rgba(70,112,150,0.55)';
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -654,7 +700,7 @@ export class MapView {
         }
         ctx.strokeStyle = 'rgba(31,42,51,0.4)';
         ctx.lineWidth = 0.7 / k;
-        ctx.stroke(this.phys.lakes);
+        for (const l of this.phys.lakes) if (inView(l.bb)) ctx.stroke(l.path);
       }
 
       // canali: acqua con un filo d'inchiostro ai lati
@@ -669,20 +715,20 @@ export class MapView {
       if (k > 0.233) {
         ctx.strokeStyle = 'rgba(31,42,51,0.28)';
         ctx.lineWidth = 0.7 / k;
-        ctx.stroke(this.internal);
+        this.internal.stroke(ctx, vx0, vy0, vx1, vy1);
       }
 
       ctx.strokeStyle = 'rgba(31,42,51,0.55)';
       ctx.lineWidth = 0.9 / k;
-      ctx.stroke(lod ? lod.coast : this.coast);
+      (lod ? lod.coast : this.coast).stroke(ctx, vx0, vy0, vx1, vy1);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.1 / k;
-      ctx.stroke(lod ? lod.national : this.national);
+      (lod ? lod.national : this.national).stroke(ctx, vx0, vy0, vx1, vy1);
       // regioni del deserto: contorno tratteggiato color sabbia bruciata
       ctx.strokeStyle = 'rgba(128,88,34,0.75)';
       ctx.lineWidth = 2.4 / k;
       ctx.setLineDash([10 / k, 5 / k]);
-      ctx.stroke(lod ? lod.regionBorder : this.regionBorder);
+      (lod ? lod.regionBorder : this.regionBorder).stroke(ctx, vx0, vy0, vx1, vy1);
       ctx.setLineDash([]);
       // piste carovaniere: un filo tenue per la continuita, puntini radi per la pista,
       // nodi alle oasi. A zoom lontano restano solo i puntini, piu leggeri del tratteggio.
@@ -690,11 +736,11 @@ export class MapView {
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(107,74,34,0.22)';
         ctx.lineWidth = 1 / k;
-        ctx.stroke(this.routes);
+        this.routes.stroke(ctx, vx0, vy0, vx1, vy1);
         ctx.strokeStyle = 'rgba(107,74,34,0.72)';
         ctx.lineWidth = 2.1 / k;
         ctx.setLineDash([0.01, 9 / k]);
-        ctx.stroke(this.routes);
+        this.routes.stroke(ctx, vx0, vy0, vx1, vy1);
         ctx.setLineDash([]);
         if (k > 0.26 && this.routeEnds.length) {
           const r = 2.1 / k;
@@ -707,7 +753,29 @@ export class MapView {
           ctx.stroke();
         }
       }
+    }
+  }
 
+  private draw() {
+    const ctx = this.ctx;
+    const s = this.world.state;
+    const prof = this.world.profiles;
+    const W = this.canvas.width / this.dpr, H = this.canvas.height / this.dpr;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // mare con leggera vignettatura
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.8);
+    g.addColorStop(0, SEA); g.addColorStop(1, SEA_DEEP);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    this.clampCam(W, H);
+    const k = this.cam.scale;
+    const [sx0, vy0] = this.screenToWorld(0, 0), [sx1, vy1] = this.screenToWorld(W, H);
+    this.blitBase(W, H);
+    const offs = [-WRAP_KM, 0, WRAP_KM].filter((o) => this.frame.x1 + o > sx0 && this.frame.x0 + o < sx1);
+    for (const off of offs) {
+      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (W / 2 - (this.cam.x - off) * k), this.dpr * (H / 2 - this.cam.y * k));
+      ctx.lineJoin = 'round';
       if (this.selectedProvince !== null) {
         ctx.strokeStyle = BRASS;
         ctx.lineWidth = 3 / k;
@@ -940,6 +1008,7 @@ export class MapView {
         this.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.scale * d) / pinch.d / this.cam.scale);
         moved += 10;
       } else if (pts.size === 1) {
+        this.lastMove = performance.now();
         this.cam.x -= dx / this.cam.scale; this.cam.y -= dy / this.cam.scale;
         moved += Math.abs(dx) + Math.abs(dy);
         this.dirty = true;
@@ -987,6 +1056,7 @@ export class MapView {
   }
 
   zoomAt(cx: number, cy: number, f: number) {
+    this.lastMove = performance.now();
     const r = this.canvas.getBoundingClientRect();
     const sx = cx - r.left, sy = cy - r.top;
     const [wx, wy] = this.screenToWorld(sx, sy);

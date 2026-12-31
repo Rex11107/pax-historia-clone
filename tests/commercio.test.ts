@@ -16,7 +16,7 @@ describe('risorse', () => {
     // il deserto non ha risorse proprie, le oasi i datteri
     w.map.provinces.forEach((p) => { if (p.impassable) expect(w.map.resources[p.id].every((r) => RESOURCES[r].strategic || r === 'sale')).toBe(true); });
     const s = w.state;
-    const r = nationResources(w.map, w.map.resources, s.controller, s.owner, 'GER', w.profiles.GER.industry);
+    const r = nationResources(w.map.resources, s.controller, s.owner, 'GER', w.profiles.GER.industry);
     expect(r.count.carbone).toBeGreaterThan(0);
     expect(r.missing).not.toContain('carbone');
     expect(budget(w, 'GER').resources).toBeGreaterThan(0);

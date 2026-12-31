@@ -2,7 +2,7 @@
 // alleanze che nascono dagli interessi comuni, rinnovi, risposte deterministiche alle proposte del giocatore, stima
 // che torna piano verso la sua base. Le crisi fra Stati stanno in crises.ts. Deterministico: solo `rand` col seme.
 
-import { addTreaty, allianceConflict, ALLIANCE_YEARS, applyProposal, checkProposal, describeProposal, TREATY_LABEL, type Proposal } from './diplomacy';
+import { addTreaty, allianceConflict, ALLIANCE_YEARS, applyProposal, checkProposal, describeProposal, type Proposal } from './diplomacy';
 import { subjectOf } from './vassals';
 import type { GameEvent, Tag, Treaty } from './types';
 import { atWar, changeOpinion, clamp, emit, enemiesOf, opinion, rand, the, The, treatyBetween, verb, warsOf, type World } from './world';
@@ -251,11 +251,6 @@ export function sendNote(w: World, to: Tag, p: Proposal, sink: GameEvent[] = [])
 
 /** Il testo del caso d'alleanza, per l'interfaccia. */
 export const casusText = (w: World, t: Pick<Treaty, 'type' | 'against'>): string => t.type !== 'alliance' || !t.against ? '' : t.against.length ? ` (solo contro ${t.against.map((x) => the(w, x)).join(', ')})` : ' (solo contro due nemici insieme)';
-
-/** Trattati politici di una nazione, per l'agenda e per il modello. */
-export function treatiesText(w: World, tag: Tag): string {
-  return w.state.treaties.filter((t) => !t.violated && (t.a === tag || t.b === tag) && t.type !== 'trade').map((t) => `${TREATY_LABEL[t.type]} con ${the(w, t.a === tag ? t.b : t.a)}${casusText(w, t)}`).join('; ');
-}
 
 /** Fase settimanale: fatti dell'epoca, proposte scadute, agenda, alleanze d'interesse, rinnovi, stima. */
 export function weeklyChancery(w: World, sink: GameEvent[]) {

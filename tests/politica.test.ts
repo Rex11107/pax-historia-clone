@@ -160,7 +160,7 @@ describe('politica che conta (corte 05)', () => {
     for (let i = 0; i < 4; i++) {
       auh.confidence = 10;
       auh.crisis = { day: w.state.day, options: P.crisisOptions(auh) };
-      const opt = P.defaultOption(w, 'AUH', auh);
+      const opt = P.defaultOption(w, auh);
       if (opt === 'decree') decrees++;
       expect(P.resolveCrisis(w, 'AUH', opt)).toBeNull();
       used.push(opt);
@@ -172,7 +172,7 @@ describe('politica che conta (corte 05)', () => {
     // con il capo che sceglie la Corona (Germania) dopo un decreto si scioglie la Camera
     const ger = P.politicsOf(w, 'GER')!;
     ger.lastOption = 'decree';
-    expect(P.defaultOption(w, 'GER', ger)).toBe('dissolve');
+    expect(P.defaultOption(w, ger)).toBe('dissolve');
     // la Russia a stabilità 0 rischia la crisi
     const rus = P.politicsOf(w, 'RUS')!;
     w.state.nations.RUS.stability = 0;

@@ -267,16 +267,19 @@ export function aiColonize(w: World, sink: GameEvent[]) {
   for (let p = 0; p < w.map.size; p++) if (s.controller[p] === NOBODY && s.owner[p] === NOBODY && w.map.passable(p)) nullius.push(p);
   if (!nullius.length) return;
   const nullSet = new Set(nullius);
+  // un indice solo: scorrere la mappa per ognuna delle duecento nazioni costava 15 ms a turno
+  const lands = new Map<Tag, Set<number>>(), army = new Map<Tag, Unit[]>();
+  for (let p = 0; p < w.map.size; p++) { let l = lands.get(s.owner[p]); if (!l) lands.set(s.owner[p], (l = new Set())); l.add(p); }
+  for (const u of s.units) { const l = army.get(u.nation); if (l) l.push(u); else army.set(u.nation, [u]); }
   for (const tag of Object.keys(s.nations)) {
     const pr = w.profiles[tag];
     if (tag === s.player || !s.nations[tag].alive || !pr || pr.micro || tag === 'NUL' || warsOf(s, tag).length || hasProgram(tag)) continue;
     const colonial = false;
-    const units = s.units.filter((u) => u.nation === tag);
-    if (!units.length) continue;
+    const units = army.get(tag);
+    if (!units) continue;
     // una spedizione alla volta
     if (units.some((u) => u.orders.some((o) => o.label === 'spedizione'))) continue;
-    const mine = new Set<number>();
-    for (let p = 0; p < w.map.size; p++) if (s.owner[p] === tag) mine.add(p);
+    const mine = lands.get(tag) ?? new Set<number>();
     // obiettivi: terre di nessuno confinanti con le proprie; per le potenze coloniali anche le coste lontane
     const mods = new Set([...mine].map((p) => w.map.provinces[p].modern));
     const near = nullius.filter((p) => mods.has(w.map.provinces[p].modern) && w.map.adj[p].some((e) => mine.has(e.to) && !e.strait));

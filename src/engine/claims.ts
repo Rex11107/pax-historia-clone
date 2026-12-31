@@ -87,7 +87,3 @@ export function recordLoss(w: World, loser: Tag, provinces: number[]) {
   // chi riconquista toglie la propria rivendicazione
   s.lostClaims = s.lostClaims.filter((l) => s.owner[l.province] !== l.nation);
 }
-
-export function claimsText(w: World, p: number): string {
-  return claimsOn(w, p).map((c) => `${w.profiles[c.nation]?.short[1] ?? c.nation} (${CLAIM_LABEL[c.strength]}: ${c.reason})`).join('; ');
-}
