@@ -8,6 +8,12 @@ export interface LLMConfig {
   model: string;
   /** modello per gli agenti-nazione (facoltativo, es. deepseek-v4-pro) */
   diplomacyModel?: string;
+  /** prezzi per milione di token, nella valuta del provider, per stimare la spesa (facoltativi) */
+  priceIn?: number;
+  priceCached?: number;
+  priceOut?: number;
+  /** token al più per settimana di gioco: oltre, il dispaccio lo scrive il motore (0 o assente = nessun tetto) */
+  tokenCap?: number;
 }
 
 export const DEFAULT_CONFIG: Omit<LLMConfig, 'apiKey'> = {
@@ -20,6 +26,22 @@ export interface ChatMsg { role: 'system' | 'user' | 'assistant'; content: strin
 
 export interface Usage { calls: number; promptTokens: number; cachedTokens: number; completionTokens: number }
 export const usage: Usage = { calls: 0, promptTokens: 0, cachedTokens: 0, completionTokens: 0 };
+
+/** Token stimati di un testo in italiano: circa uno ogni tre caratteri e mezzo. */
+export const estimateTokens = (messages: ChatMsg[]) => Math.ceil(messages.reduce((a, m) => a + m.content.length, 0) / 3.5);
+export const totalTokens = (u: Usage) => u.promptTokens + u.completionTokens;
+export const usageSince = (before: Usage): Usage => ({ calls: usage.calls - before.calls, promptTokens: usage.promptTokens - before.promptTokens, cachedTokens: usage.cachedTokens - before.cachedTokens, completionTokens: usage.completionTokens - before.completionTokens });
+/** Spesa stimata di un consumo, o null senza prezzi. I token dalla cache costano quanto gli altri se non si indica il loro prezzo. */
+export function costOf(cfg: LLMConfig, u: Usage): number | null {
+  if (!cfg.priceIn && !cfg.priceOut) return null;
+  const inp = cfg.priceIn ?? 0;
+  return ((u.promptTokens - u.cachedTokens) * inp + u.cachedTokens * (cfg.priceCached ?? inp) + u.completionTokens * (cfg.priceOut ?? 0)) / 1e6;
+}
+/** «3 chiamate, 12.400 token, circa 0,004». */
+export function usageText(cfg: LLMConfig, u: Usage): string {
+  const c = costOf(cfg, u), n = (x: number) => x.toLocaleString('it-IT');
+  return `${u.calls === 1 ? 'una chiamata' : `${n(u.calls)} chiamate`}, ${n(totalTokens(u))} token${c === null ? '' : `, circa ${c.toLocaleString('it-IT', { maximumSignificantDigits: 2 })}`}`;
+}
 
 export class LLMError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
@@ -95,7 +117,8 @@ export async function chatJSON(cfg: LLMConfig, messages: ChatMsg[], opts: { mode
     messages,
     response_format: { type: 'json_object' },
     temperature: opts.temperature ?? 0.7,
-    max_tokens: (opts.maxTokens ?? 1200) + REASONING_HEADROOM,
+    // dove il ragionamento si spegne (DeepSeek diretto) il margine non serve
+    max_tokens: (opts.maxTokens ?? 1200) + (provider === 'deepseek' ? 0 : REASONING_HEADROOM),
     stream: false,
   };
   if (provider === 'openrouter') body.reasoning = { effort: 'low', exclude: true };
@@ -117,7 +140,7 @@ export async function chatJSON(cfg: LLMConfig, messages: ChatMsg[], opts: { mode
       if (res.status === 429 || res.status >= 500) { lastErr = new LLMError(`Il provider è occupato (${res.status}), nuovo tentativo…`, res.status); await sleep(1500 * (attempt + 1)); continue; }
       if (res.status === 400 && (body.reasoning || body.thinking || body.response_format)) {
         // parametro non supportato da questo modello o provider: si riprova senza (prima il ragionamento, poi il formato JSON)
-        if (body.reasoning || body.thinking) { delete body.reasoning; delete body.thinking; } else delete body.response_format;
+        if (body.reasoning || body.thinking) { delete body.reasoning; delete body.thinking; body.max_tokens = (opts.maxTokens ?? 1200) + REASONING_HEADROOM; } else delete body.response_format;
         lastErr = new LLMError(`Errore del provider (400): ${raw.slice(0, 200)}`, 400);
         continue;
       }

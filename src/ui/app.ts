@@ -33,7 +33,7 @@ import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, t
 import { calledUp, FOOTING, footingOf, serviceOf, trainedOf } from '../engine/levy';
 import { navalOf } from '../engine/navy';
 import { calledBy, declareWar } from '../engine/diplomacy';
-import { chatJSON, usage } from '../llm/client';
+import { chatJSON, usage, usageText } from '../llm/client';
 import { deleteSave, listSaves, loadGame, saveSettings, type Settings } from '../storage/storage';
 import { $, fmtK, h, show } from './dom';
 import { MapView } from './mapview';
@@ -967,10 +967,11 @@ export class App {
     const items = [...s.dispatches].reverse();
     const last = this.game.lastOutcome;
     return h('div', { class: 'prose' },
-      last && (last.errors.length || last.aiError || last.applied.length) ? h('div', { class: 'card' },
+      last && (last.errors.length || last.aiError || last.applied.length || last.usage) ? h('div', { class: 'card' },
         last.applied.length ? h('p', { class: 'sub' }, `Eseguito: ${last.applied.join('; ')}.`) : null,
         last.errors.length ? h('p', { class: 'sub neg' }, `Non eseguito: ${last.errors.join('; ')}.`) : null,
         last.aiError ? h('p', { class: 'sub neg' }, `AI non disponibile: ${last.aiError}`) : null,
+        last.usage ? h('p', { class: 'sub' }, `Modello, questa settimana: ${usageText(this.settings, last.usage)}.`) : null,
       ) : null,
       items.length ? items.map((d, i) => h('article', { class: i === 0 ? 'dispatch latest' : 'dispatch' },
         h('h3', null, `Settimana al ${formatDate(d.day)}`),
@@ -981,10 +982,19 @@ export class App {
     );
   }
 
+  /** Salva le impostazioni; se la chiave non si può cifrare lo dice, e la chiave vale solo finché l'app resta aperta. */
+  private async persist(): Promise<boolean> {
+    try { await saveSettings(this.settings); return true; }
+    catch (e) { this.toast(`La chiave API non è stata salvata: ${(e as Error).message}. Vale fino alla chiusura dell'app.`); return false; }
+  }
+
   private viewSettings(): Node {
     const st = this.settings;
     const field = (label: string, key: 'apiKey' | 'baseUrl' | 'model' | 'diplomacyModel', type = 'text', help = '') => h('label', { class: 'field' }, label,
       h('input', { type, value: st[key] ?? '', autocomplete: 'off', spellcheck: false, oninput: (e: Event) => { (st as unknown as Record<string, string>)[key] = (e.target as HTMLInputElement).value.trim(); } }),
+      help ? h('small', null, help) : null);
+    const num = (label: string, key: 'priceIn' | 'priceCached' | 'priceOut' | 'tokenCap', help = '') => h('label', { class: 'field' }, label,
+      h('input', { type: 'text', inputmode: 'decimal', value: st[key] ? String(st[key]).replace('.', ',') : '', autocomplete: 'off', oninput: (e: Event) => { const v = Number((e.target as HTMLInputElement).value.replace(',', '.')); if (v > 0) st[key] = key === 'tokenCap' ? Math.round(v) : v; else delete st[key]; } }),
       help ? h('small', null, help) : null);
     const saves = h('ul', { class: 'list' });
     listSaves().then((all) => saves.replaceChildren(...all.map((m) => h('li', null,
@@ -995,26 +1005,31 @@ export class App {
     ))));
     return h('div', null,
       h('h3', null, 'Modello AI'),
-      h('p', { class: 'sub' }, 'La chiave resta solo su questo telefono e viene inviata solo al provider indicato.'),
+      st.keyNotice ? h('p', { class: 'notice' }, st.keyNotice) : null,
+      h('p', { class: 'sub' }, 'La chiave resta solo su questo dispositivo, cifrata, e viene inviata solo al provider indicato.'),
       field('Chiave API', 'apiKey', 'password', 'Per DeepSeek: platform.deepseek.com → API keys.'),
       field('Indirizzo del provider', 'baseUrl', 'url', 'Qualsiasi servizio compatibile OpenAI (DeepSeek, OpenRouter…).'),
       field('Modello', 'model', 'text', 'Predefinito: deepseek-v4-flash.'),
       field('Modello per la diplomazia (facoltativo)', 'diplomacyModel', 'text', 'Es. deepseek-v4-pro per negoziati più ricchi. Vuoto = stesso modello.'),
       h('div', { class: 'buttons' },
-        h('button', { class: 'primary', onclick: async () => { await saveSettings(st); this.game.config = st; this.toast('Impostazioni salvate.'); this.render(); } }, 'Salva'),
+        h('button', { class: 'primary', onclick: async () => { delete st.keyNotice; const ok = await this.persist(); this.game.config = st; if (ok) this.toast('Impostazioni salvate.'); this.render(); } }, 'Salva'),
         h('button', { onclick: () => this.testKey() }, 'Prova la connessione'),
       ),
-      h('p', { class: 'sub' }, `Uso in questa sessione: ${usage.calls} chiamate, ${fmtK(usage.promptTokens)} token in ingresso (${fmtK(usage.cachedTokens)} dalla cache), ${fmtK(usage.completionTokens)} in uscita.`),
+      h('details', null, h('summary', null, 'Spesa e tetto'),
+        h('p', { class: 'sub' }, 'I prezzi per milione di token stanno sul sito del provider: scritti qui, il gioco stima quanto costa ogni settimana.'),
+        num('Prezzo in ingresso', 'priceIn'), num('Prezzo in ingresso dalla cache (facoltativo)', 'priceCached'), num('Prezzo in uscita', 'priceOut'),
+        num('Tetto di token per settimana di gioco', 'tokenCap', 'Vuoto o 0: nessun tetto. Oltre il tetto il dispaccio lo scrive il motore, gratis.')),
+      h('p', { class: 'sub' }, usage.calls ? `Uso da quando l'app è aperta: ${usageText(st, usage)}; ${fmtK(usage.cachedTokens)} token dalla cache.` : 'Nessuna chiamata al modello da quando l\'app è aperta.'),
       h('h3', null, 'Pace'),
-      h('div', { class: 'seg' }, ...([['engine', 'Il motore'], ['own', 'Io, nelle mie guerre'], ['all', 'Io, in tutte le guerre']] as const).map(([v, l]) => h('button', { class: (st.peaceMode ?? 'engine') === v ? 'on' : '', onclick: async () => { st.peaceMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), peaceMode: v }; await saveSettings(st); this.render(); } }, l))),
+      h('div', { class: 'seg' }, ...([['engine', 'Il motore'], ['own', 'Io, nelle mie guerre'], ['all', 'Io, in tutte le guerre']] as const).map(([v, l]) => h('button', { class: (st.peaceMode ?? 'engine') === v ? 'on' : '', onclick: async () => { st.peaceMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), peaceMode: v }; await this.persist(); this.render(); } }, l))),
       h('p', { class: 'sub' }, (st.peaceMode ?? 'engine') === 'engine' ? 'Il motore decide se le condizioni sono accettabili (punteggio di guerra) e detta le paci fra le altre nazioni.' : (st.peaceMode === 'own') ? 'Nelle tue guerre imponi le condizioni anche oltre il punteggio; le paci altrui le detta il motore.' : 'Imponi le tue condizioni e detti anche le paci fra le altre nazioni (Diplomazia → Guerre e conferenze di pace; dopo due settimane decide il motore).'),
       h('h3', null, 'Andamento del mondo'),
-      h('div', { class: 'seg' }, ...([['storica', 'Storica'], ['plausibile', 'Plausibile'], ['libera', 'Libera']] as [WorldMode, string][]).map(([v, l]) => h('button', { class: (st.worldMode ?? 'storica') === v ? 'on' : '', onclick: async () => { st.worldMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), worldMode: v }; await saveSettings(st); this.render(); } }, l))),
+      h('div', { class: 'seg' }, ...([['storica', 'Storica'], ['plausibile', 'Plausibile'], ['libera', 'Libera']] as [WorldMode, string][]).map(([v, l]) => h('button', { class: (st.worldMode ?? 'storica') === v ? 'on' : '', onclick: async () => { st.worldMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), worldMode: v }; await this.persist(); this.render(); } }, l))),
       h('p', { class: 'sub' }, { storica: 'Trattati, crisi e fatti politici dell\'epoca arrivano alla loro data e finiscono come nella storia, finché le tue mosse non cambiano le condizioni.', plausibile: 'La stessa agenda, ma date ed esiti scivolano, e nascono crisi e alleanze nuove. Una guerra fra grandi potenze è rara, non impossibile.', libera: 'Nessuna agenda: alleanze, crisi e guerre nascono solo da interessi e giudizi.' }[st.worldMode ?? 'storica']),
       h('h3', null, 'Colonie'),
-      h('div', { class: 'seg' }, ...([['storico', 'Storico guidato'], ['libero', 'Libero']] as const).map(([v, l]) => h('button', { class: (st.colonialMode ?? 'storico') === v ? 'on' : '', onclick: async () => { st.colonialMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), colonialMode: v }; await saveSettings(st); this.render(); } }, l))),
+      h('div', { class: 'seg' }, ...([['storico', 'Storico guidato'], ['libero', 'Libero']] as const).map(([v, l]) => h('button', { class: (st.colonialMode ?? 'storico') === v ? 'on' : '', onclick: async () => { st.colonialMode = v; this.game.state.options = { ...(this.game.state.options ?? {}), colonialMode: v }; await this.persist(); this.render(); } }, l))),
       h('p', { class: 'sub' }, (st.colonialMode ?? 'storico') === 'storico' ? 'Gli interessi coloniali hanno date e prerequisiti leggeri; le altre potenze li perseguono soprattutto nella loro epoca.' : 'Niente date né prerequisiti: ogni interesse dei primi due stadi è aperto da subito (il terzo resta legato alla decisione politica).'),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.antiGore ?? true, onchange: async (e: Event) => { st.antiGore = (e.target as HTMLInputElement).checked; this.game.state.options = { ...(this.game.state.options ?? {}), antiGore: st.antiGore }; await saveSettings(st); } }), ' Regole contro i confini assurdi (raggiungibilità, niente exclavi né corridoi)'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.antiGore ?? true, onchange: async (e: Event) => { st.antiGore = (e.target as HTMLInputElement).checked; this.game.state.options = { ...(this.game.state.options ?? {}), antiGore: st.antiGore }; await this.persist(); } }), ' Regole contro i confini assurdi (raggiungibilità, niente exclavi né corridoi)'),
       h('h3', null, 'Aggiornamenti'),
       this.updateBox(),
       h('h3', null, 'Partite'),

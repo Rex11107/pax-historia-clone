@@ -8,8 +8,8 @@ import { assignOrders } from '../engine/orders';
 import type { Condition, GameEvent, Order, Policies, Tag, TreatyType, TurnReport, UnitType } from '../engine/types';
 import { worldMode } from '../engine/chancery';
 import { atWar, changeOpinion, dateOf, emit, formatDate, nationName, opinion, treatyBetween, warsOf, type World } from '../engine/world';
-import { chatJSON, type ChatMsg, type LLMConfig } from './client';
-import { nationsBlock, provinceIndex, resolveNation, resolveProvince, worldDigest } from './context';
+import { chatJSON, estimateTokens, LLMError, type ChatMsg, type LLMConfig } from './client';
+import { nationsBlock, provinceIndex, relevantNations, resolveNation, resolveProvince, worldDigest } from './context';
 import { GM_RULES, NARRATE_TASK, TRANSLATE_TASK } from './prompts';
 import { placeName } from '../scenario/nomiProvince';
 
@@ -18,8 +18,8 @@ export interface TranslateResult { applied: string[]; errors: string[]; notes: s
 const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-function stableContext(w: World): ChatMsg {
-  return { role: 'user', content: `NAZIONI (profili statici):\n${nationsBlock(w)}` };
+function stableContext(w: World, extra: Tag[] = []): ChatMsg {
+  return { role: 'user', content: `NAZIONI (profili statici di quelle che contano adesso):\n${nationsBlock(w, relevantNations(w, extra))}` };
 }
 
 export function parseCondition(w: World, raw: unknown): Condition | undefined {
@@ -92,7 +92,7 @@ export async function translate(cfg: LLMConfig, w: World, directive: string, sin
   const messages: ChatMsg[] = [
     { role: 'system', content: `${GM_RULES}\n\n${TRANSLATE_TASK}` },
     stableContext(w),
-    { role: 'user', content: `STATO ATTUALE:\n${worldDigest(w)}\n\nPROVINCE (id nome [controllo; terreno]):\n${provinceIndex(w)}\n\nDIRETTIVE DEL GIOCATORE PER QUESTO TURNO:\n"""${directive.slice(0, 2000)}"""` },
+    { role: 'user', content: `STATO ATTUALE:\n${worldDigest(w)}\n\nPROVINCE (id nome [controllo; terreno]):\n${provinceIndex(w, directive)}\n\nDIRETTIVE DEL GIOCATORE PER QUESTO TURNO:\n"""${directive.slice(0, 2000)}"""` },
   ];
   const json = await chatJSON(cfg, messages, { temperature: 0.2, maxTokens: 1500, signal });
   return applyTranslation(w, json, sink);
@@ -177,19 +177,25 @@ export function applyWorldActions(w: World, json: Record<string, unknown>, sink:
   return { applied, rejected };
 }
 
-export async function narrate(cfg: LLMConfig, w: World, report: TurnReport, sink: GameEvent[], signal?: AbortSignal): Promise<NarrateResult> {
+/** Un dispaccio di 80-180 parole, il riassunto e tre azioni stanno in 900 token (corte 09, voce 8: prima 1.400). */
+const NARRATE_TOKENS = 900;
+
+export async function narrate(cfg: LLMConfig, w: World, report: TurnReport, sink: GameEvent[], signal?: AbortSignal, room = Infinity): Promise<NarrateResult> {
   const s = w.state;
   const wantChronicle = s.turn % 6 === 0 || !s.chronicle;
   const memory = s.memory.slice(-6).map((m) => `Turno ${m.turn}: ${m.text}`).join('\n');
   const messages: ChatMsg[] = [
     { role: 'system', content: `${GM_RULES}\n\n${NARRATE_TASK}` },
-    stableContext(w),
+    // i protagonisti degli eventi raccontati devono avere il loro profilo
+    stableContext(w, report.events.filter((e) => ['war_declared', 'peace', 'treaty_signed', 'crisis', 'battle_ended'].includes(e.type)).slice(0, 12).flatMap((e) => e.nations.slice(0, 2))),
     {
       role: 'user',
       content: `CRONACA DELLA PARTITA FINORA:\n${s.chronicle || '(inizio partita)'}\n\nULTIMI TURNI:\n${memory || '(nessuno)'}\n\nSTATO ATTUALE:\n${worldDigest(w)}\n\nEVENTI DI QUESTO TURNO (dal ${formatDate(report.fromDay)} al ${formatDate(report.toDay)}):\n${eventsForPrompt(w, report.events)}\n\n${wantChronicle ? 'Aggiorna anche "chronicle".' : 'Non serve "chronicle".'}`,
     },
   ];
-  const json = await chatJSON(cfg, messages, { temperature: 0.8, maxTokens: 1400, signal });
+  const need = estimateTokens(messages) + NARRATE_TOKENS;
+  if (need > room) throw new LLMError(`il tetto di token della settimana non basta per il dispaccio (ne servono circa ${need.toLocaleString('it-IT')}): lo scrive il motore`);
+  const json = await chatJSON(cfg, messages, { temperature: 0.6, maxTokens: NARRATE_TOKENS + (wantChronicle ? 300 : 0), signal });
   const { applied, rejected } = applyWorldActions(w, json, sink);
   const summary = typeof json.summary === 'string' ? json.summary.slice(0, 400) : '';
   if (wantChronicle && typeof json.chronicle === 'string') s.chronicle = json.chronicle.slice(0, 1500);
