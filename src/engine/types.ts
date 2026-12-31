@@ -154,6 +154,8 @@ export interface Unit {
   type: UnitType;
   strength: number;
   maxStrength: number;
+  /** piede di pace, quando la mobilitazione ha portato l'unità sul piede di guerra (`maxStrength`) */
+  base?: number;
   morale: number; // 0-1
   supply: number; // 0-1
   experience: number; // 0-1
@@ -218,6 +220,8 @@ export interface Policies {
   infrastructure: 'none' | 'normal' | 'heavy';
   press: 'free' | 'guided' | 'censored';
   navy: 'reduced' | 'normal' | 'program';
+  /** quanto si istruisce la riserva (levy.ts) */
+  reserve: 'none' | 'normal' | 'large';
 }
 
 export interface NationState {
@@ -225,6 +229,8 @@ export interface NationState {
   treasury: number; // milioni
   debt: number;
   manpower: number;
+  /** riserva istruita: congedati richiamabili con la mobilitazione (levy.ts) */
+  trained?: number;
   stability: number; // 0-100
   warExhaustion: number; // 0-100
   rail: number; // 0-100, cresce con gli investimenti

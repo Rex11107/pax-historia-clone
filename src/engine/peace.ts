@@ -423,7 +423,7 @@ function birth(w: World, tag: Tag, provinces: number[], liberator: Tag) {
   const capital = capProv !== null && provinces.includes(capProv) ? capProv : [...provinces].sort((a, b) => w.map.provinces[b].pop - w.map.provinces[a].pop)[0];
   const n: NationState = {
     tag, treasury: Math.round((pop / 1e6) * 2), debt: 0, manpower: Math.round(pop * 0.003), stability: 55, warExhaustion: 0, rail: pr.rail,
-    opinion: { [liberator]: 60 }, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal' }, capital, alive: true, turnLosses: 0,
+    opinion: { [liberator]: 60 }, policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal', reserve: 'normal' }, capital, alive: true, turnLosses: 0,
   };
   s.nations[tag] = n;
   for (const t of Object.keys(s.nations)) if (t !== tag) s.nations[t].opinion[tag] ??= 0;

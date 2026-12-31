@@ -2,6 +2,7 @@
 // spedizione con la sua base, un tetto di durata e di perdite. Prima una potenza portava in Africa l'esercito intero
 // (37.000 morti francesi a Damagaram) o non arrivava affatto (il Regno Unito contro il Bornu, un anno e mezzo senza
 // uno scontro), e la pace si contava sul paese intero invece che sull'obiettivo.
+import { baseOf } from './levy';
 import { LOCAL_STANCE, type InterestSeed } from '../scenario/colonial1881';
 import { BY_ID, interestProvinces, interestsOf } from './colonial';
 import { geoKm } from './map';
@@ -63,7 +64,7 @@ function bases(w: World, war: War): { p: number; landing: boolean }[] {
 }
 
 /** Pronta a partire: almeno sei decimi dei ranghi, tre per chi è già sul posto. */
-export const fit = (u: Unit, near = false) => u.strength >= u.maxStrength * (near ? 0.3 : 0.6) && !u.inBattle && !u.recovering && !u.move && u.orders.every((o) => o.type === 'entrench' || o.type === 'hold');
+export const fit = (u: Unit, near = false) => u.strength >= baseOf(u) * (near ? 0.3 : 0.6) && !u.inBattle && !u.recovering && !u.move && u.orders.every((o) => o.type === 'entrench' || o.type === 'hold');
 
 /** Forma e rinforza i corpi di spedizione e li porta alla base; da lì li guida il piano di guerra (ai.ts). */
 export function campaignOrders(w: World) {

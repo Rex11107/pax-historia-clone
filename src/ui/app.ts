@@ -28,6 +28,7 @@ import { bondRate, cancelTrade, contractsOf, effectiveResources, freeLots, MAX_L
 import { assignOrders, occupyDays, planPath } from '../engine/orders';
 import type { Condition, MapData, Order, Policies, Tag, Unit, UnitType } from '../engine/types';
 import { al, atWar, di, enemiesOf, formatDate, nationName, opinion, shortName, treatyBetween } from '../engine/world';
+import { calledUp, FOOTING, footingOf, serviceOf, trainedOf } from '../engine/levy';
 import { navalOf } from '../engine/navy';
 import { calledBy, declareWar } from '../engine/diplomacy';
 import { chatJSON, usage } from '../llm/client';
@@ -319,12 +320,25 @@ export class App {
     const men = units.reduce((x, u) => x + u.strength, 0);
     return h('div', null,
       h('p', { class: 'muted' }, `${units.length} unità, ${fmtK(men)} uomini in armi. Tocca un'unità per darle ordini.`),
+      this.viewReserve(),
       h('ul', { class: 'list' }, ...units.map((u) => h('li', { onclick: () => { this.map.centerOn(u.location); this.selectUnit(u.id); } },
         h('div', { class: 'row' }, h('b', null, u.name), h('span', { class: 'num' }, fmtK(u.strength))),
         h('div', { class: 'sub' }, `${placeName(w.map.provinces[u.location])} · ${this.orderSummary(u)}`),
         this.bars(u),
       ))),
     );
+  }
+
+  /** Riserva istruita e piede di guerra: la mobilitazione si ordina anche da qui. */
+  private viewReserve(): Node {
+    const w = this.game.world, me = w.state.player, n = w.state.nations[me];
+    const called = calledUp(w, me), trained = trainedOf(w, me), foot = footingOf(w, me), v = serviceOf(me);
+    const opts = POLICY_EFFECTS.mobilization;
+    const cur = n.policies.mobilization;
+    return h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('b', null, 'Riserva istruita'), h('span', { class: 'num' }, v.reserve ? fmtK(trained) : 'nessuna')),
+      h('p', { class: 'sub' }, v.reserve ? `Ferma di ${v.colours} anni, poi ${v.reserve} in riserva. ${called ? `Richiamati sotto le armi: ${fmtK(called)}. ` : ''}${cur === 'peace' ? 'Con la mobilitazione generale i corpi raddoppiano in circa tre settimane.' : `Piede di guerra: ${Math.round(foot * 100)}% del piede di pace.`}` : 'Senza leva obbligatoria la mobilitazione allarga solo gli arruolamenti.'),
+      h('div', { class: 'seg' }, ...(Object.keys(opts) as Policies['mobilization'][]).map((x) => h('button', { class: cur === x ? 'on' : '', onclick: () => { const err = setPolicy(w, me, 'mobilization', x); if (err) this.toast(err); this.afterStateChange(); } }, { peace: 'Pace', partial: 'Parziale', full: 'Generale' }[x]))));
   }
 
   private bars(u: Unit) {
@@ -352,7 +366,7 @@ export class App {
     const p = w.map.provinces[u.location];
     const info = h('div', null,
       h('p', { class: 'sub' }, `${UNIT_TYPE[u.type]} ${di(w, u.nation)} a ${placeName(p)} (${TERRAIN_NAME[p.terrain]})`),
-      h('p', null, h('b', null, `${u.strength.toLocaleString('it-IT')}`), ` uomini su ${u.maxStrength.toLocaleString('it-IT')}`),
+      h('p', null, h('b', null, `${u.strength.toLocaleString('it-IT')}`), ` uomini su ${u.maxStrength.toLocaleString('it-IT')}${u.base !== undefined ? ` (piede di guerra; di pace ${u.base.toLocaleString('it-IT')})` : ''}`),
       this.bars(u),
       mine ? h('p', { class: 'sub' }, `Trinceramento ${Math.round(u.entrench * 100)}% · esperienza ${Math.round(u.experience * 100)}% · ${this.orderSummary(u)}`) : null,
     );
@@ -769,7 +783,7 @@ export class App {
           Object.keys(r.imports).length ? h('p', { class: 'sub' }, `Importate: ${(Object.entries(r.imports) as [ResourceId, number][]).map(([x, q]) => `${resourceLabel(x)} ×${q}`).join(' · ')}`) : null,
           r.missing.length ? h('p', { class: 'sub' }, `Mancano ${r.missing.join(' e ')}: ${r.missing.includes('carbone') && w.profiles[me].industry >= 50 ? 'senza carbone le entrate calano del 5%' : ''}${r.missing.length === 2 && w.profiles[me].industry >= 50 ? '; ' : ''}${r.missing.includes('ferro') ? 'senza ferro l\'artiglieria costa il 30% in più' : ''}.`) : null);
       })(),
-      policy('tax', 'Imposte'), policy('mobilization', 'Esercito'), policy('navy', `Marina (forza ${Math.round(navalOf(w, me))}/100)`), policy('infrastructure', 'Ferrovie e opere'), policy('press', 'Stampa'),
+      policy('tax', 'Imposte'), policy('mobilization', 'Esercito'), serviceOf(me).reserve ? policy('reserve', 'Riserva istruita') : null, policy('navy', `Marina (forza ${Math.round(navalOf(w, me))}/100)`), policy('infrastructure', 'Ferrovie e opere'), policy('press', 'Stampa'),
     );
   }
 
@@ -1128,9 +1142,10 @@ function policyEffect(key: keyof Policies, v: string): string {
   const parts: string[] = [];
   const pct = (x: number) => `${x > 1 ? '+' : ''}${Math.round((x - 1) * 100)}%`;
   if (key === 'tax') parts.push(`entrate ${pct(e.income as number)}`, `stabilità ${signed(e.stability as number)}`);
-  if (key === 'mobilization') parts.push(`costo dell'esercito ${pct(e.upkeep as number)}`, `leva ${pct(e.manpower as number)}`, `stabilità ${signed(e.stability as number)}`);
+  if (key === 'mobilization') parts.push(v === 'peace' ? 'i riservisti restano a casa' : `reparti al ${Math.round(FOOTING[v as Policies['mobilization']] * 100)}% del piede di pace, se la riserva basta`, `sovrapprezzo ${pct(e.upkeep as number)}`, `leva ${pct(e.manpower as number)}`, `stabilità ${signed(e.stability as number)}`);
+  if (key === 'reserve') parts.push(`uomini istruiti ${pct(e.train as number)}`, `costo dell'esercito ${pct(e.upkeep as number)}`);
   if (key === 'infrastructure') parts.push(`costo ${Math.round((e.cost as number) * 100)}% delle entrate`, `ferrovie +${e.rail}/settimana`);
   if (key === 'navy') parts.push(v === 'reduced' ? 'navi pronte all\'85%, cantieri senza denaro' : v === 'program' ? 'molto più denaro ai cantieri, finché hanno lavoro' : 'tre decimi della spesa ai cantieri');
   if (key === 'press') parts.push(`stabilità ${signed(e.stability as number)}`, `stanchezza di guerra ${pct(e.exhaustion as number)}`);
-  return parts.join(', ').replace(/^(entrate 0%, stabilità 0|costo dell'esercito 0%, leva 0%, stabilità 0|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
+  return parts.join(', ').replace(/^(entrate 0%, stabilità 0|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
 }

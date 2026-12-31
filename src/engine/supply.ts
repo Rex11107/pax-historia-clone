@@ -1,3 +1,4 @@
+import { applyFooting, quota, reinforce } from './levy';
 import { techEffects } from './research';
 import { hasSea, seaKm } from './sea';
 import type { GameEvent, Tag, Terrain, Unit } from './types';
@@ -119,6 +120,7 @@ export function updateSupply(w: World, sink: GameEvent[]) {
   let pc = peaceCache.get(s);
   if (!pc || pc.key !== key) { pc = { key, maps: new Map() }; peaceCache.set(s, pc); }
   const atPeace = (t: Tag) => !s.wars.some((x) => x.attackers.includes(t) || x.defenders.includes(t));
+  for (const t of new Set(s.units.map((u) => u.nation))) if (s.nations[t].policies.mobilization !== 'peace') applyFooting(w, t);
   // troppi uomini in una provincia: la capienza (ferrovie, porti, fortezze, città) non basta
   const crowd = new Map<string, number>();
   for (const u of s.units) crowd.set(`${u.nation}:${u.location}`, (crowd.get(`${u.nation}:${u.location}`) ?? 0) + u.strength);
@@ -177,9 +179,10 @@ export function updateSupply(w: World, sink: GameEvent[]) {
       if (u.morale < cap) u.morale = Math.min(cap, u.morale + 0.02);
     }
     // rinforzi dalla riserva nazionale
-    if (!u.inBattle && u.supply >= 0.6 && u.strength < u.maxStrength) {
+    if (!u.inBattle && u.supply >= 0.6 && u.strength < quota(w, u)) {
       const nat = s.nations[u.nation];
-      const add = Math.min(u.maxStrength - u.strength, Math.round(u.maxStrength * 0.015 * logistics(w, u.nation).factor), nat.manpower);
+      if (reinforce(w, u)) continue; // i riservisti richiamati (levy.ts); finiti quelli, i complementi di leva
+      const add = Math.min(quota(w, u) - u.strength, Math.round(u.maxStrength * 0.015 * logistics(w, u.nation).factor), nat.manpower);
       u.strength += add;
       nat.manpower -= add;
     }

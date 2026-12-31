@@ -2,6 +2,7 @@
 // forma, un passo di migrazione porta i salvataggi vecchi alla forma nuova invece di rifiutarli.
 // Deterministico e senza effetti esterni: riceve uno stato letto dal disco e la mappa, restituisce lo stato pronto.
 
+import { seedReserves } from './levy';
 import { seedNavies } from './navy';
 import { startKnown, tech } from './research';
 import { rescaleTreasury } from './ledger';
@@ -9,7 +10,7 @@ import { profilesFor } from './setup';
 import type { GameState, MapData } from './types';
 
 /** Versione della forma dello stato. Si alza di uno a ogni cambiamento che un salvataggio vecchio non ha. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /**
  * Impronta della mappa: numero di province e centri arrotondati al decimo di grado. Cambia se le province si
@@ -81,6 +82,11 @@ const STEPS: Record<number, (s: Raw, map: MapData) => void> = {
       r.known[tag].unshift(...add);
       r.start[tag] = (r.start[tag] ?? 0) + add.length;
     }
+  },
+  // 7 → 8 (blocco D3): la riserva istruita e la sua politica. Le classi congedate si contano dall'esercito che c'è
+  7: (s) => {
+    for (const n of Object.values(s.nations!)) n.policies.reserve ??= 'normal';
+    seedReserves(s as GameState);
   },
 };
 

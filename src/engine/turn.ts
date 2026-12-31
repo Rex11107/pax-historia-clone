@@ -1,6 +1,7 @@
 import { weeklyNavalWar } from './naval-war';
 import { weeklyNavy } from './navy';
 import { weeklyChancery } from './chancery';
+import { weeklyReserve } from './levy';
 import { weeklyCrises } from './crises';
 import { aiColonize, aiEndOfTurn, aiPlan } from './ai';
 import { resolveBattles } from './combat';
@@ -38,6 +39,7 @@ function snapshot(w: World): Record<string, [number, number]> {
 export const WEEKLY_PHASES: [string, (w: World, sink: GameEvent[]) => void][] = [
   ['commercio', weeklyTrade],
   ['economia', weeklyEconomy],
+  ['riserva', weeklyReserve],
   ['riparazioni', (w) => weeklyReparations(w)],
   ['politica', weeklyPolitics],
   ['ministri', weeklyMinisters],

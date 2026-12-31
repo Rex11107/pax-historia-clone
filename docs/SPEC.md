@@ -128,6 +128,7 @@ A fine settimana, in quest'ordine:
 |---|---|---|---|
 | commercio | chiude i contratti saltati (guerra, province perse, scadenza), fa crescere la stima fra chi commercia, le nazioni non giocanti comprano il carbone o il ferro che manca | padroni dopo la settimana di guerra | contratti, stima |
 | economia | calcola il bilancio di tutte le nazioni e solo dopo lo applica: casse, debito, leva, rete ferroviaria, stanchezza di guerra, stabilità | contratti in vigore, tributi, indennità, colonie, cantieri, ricerche | casse, debito, riserva, stabilità, stanchezza, `lastBudget` |
+| riserva | i congedati passano in riserva, le classi vecchie ne escono, i richiamati tornano a casa quando la mobilitazione scende | riserva istruita, piede delle unità |
 | riparazioni | scala una rata delle indennità (già pagata nel bilancio) e fa scadere le smilitarizzazioni | — | indennità, smilitarizzazioni |
 | politica | consenso, elezioni, crisi di governo | stabilità e politiche della settimana | politica, stabilità |
 | ministri | ritiri, morti, effetti sulle relazioni | politica (un nuovo governo cambia i ministri) | gabinetti, stima |
