@@ -13,7 +13,7 @@ const MAP: MapData = JSON.parse(fs.readFileSync('public/data/europe1881.json', '
 
 describe('ordine del turno', () => {
   it('le fasi di fine settimana girano nell\'ordine documentato in SPEC.md', () => {
-    expect(WEEKLY_PHASES.map(([n]) => n)).toEqual(['commercio', 'economia', 'riparazioni', 'politica', 'ministri', 'costruzione', 'soggetti', 'ricerca', 'marina', 'guerra navale', 'ia', 'colonie', 'espansione', 'cancelleria', 'crisi', 'trattati', 'deserti']);
+    expect(WEEKLY_PHASES.map(([n]) => n)).toEqual(['commercio', 'economia', 'riserva', 'riparazioni', 'politica', 'ministri', 'costruzione', 'soggetti', 'ricerca', 'marina', 'guerra navale', 'ia', 'colonie', 'espansione', 'cancelleria', 'crisi', 'trattati', 'deserti']);
   });
 
   it('le casse cambiano solo per il saldo del bilancio nella fase dell\'economia', () => {

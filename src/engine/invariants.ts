@@ -40,6 +40,7 @@ export function checkInvariants(w: World): string[] {
     if (n.alive && !owns.get(t)) bad(`${t}: viva senza province`);
     if (!n.alive) continue;
     if (s.owner[n.capital] !== t) bad(`${t}: la capitale ${pname(n.capital)} è di ${s.owner[n.capital] || 'nessuno'}`);
+    if (n.trained !== undefined && (!fin(n.trained) || n.trained < 0)) bad(`${t}: riserva istruita ${n.trained}`);
     for (const k of ['treasury', 'debt', 'manpower'] as const) if (!fin(n[k]) || n[k] < 0) bad(`${t}: ${k} = ${n[k]}`);
     for (const k of ['stability', 'warExhaustion', 'rail'] as const) if (!fin(n[k]) || n[k] < 0 || n[k] > 100) bad(`${t}: ${k} = ${n[k]}`);
     for (const [o, v] of Object.entries(n.opinion)) if (!fin(v) || v < -100 || v > 100) bad(`${t}: stima verso ${o} = ${v}`);
@@ -55,6 +56,7 @@ export function checkInvariants(w: World): string[] {
     if (!map.provinces[u.location]) { bad(`unità ${u.id}: provincia ${u.location} inesistente`); continue; }
     if (!map.passable(u.location)) bad(`unità ${u.id}: nel deserto (${pname(u.location)})`);
     if (!canEnter(s, u.nation, u.location)) bad(`unità ${u.id}: in ${pname(u.location)} di ${s.controller[u.location] || 'nessuno'}, dove non può stare`);
+    if (u.base !== undefined && !(u.base > 0 && u.base <= u.maxStrength)) bad(`unità ${u.id}: piede di pace ${u.base} su ${u.maxStrength}`);
     if (!fin(u.strength) || u.strength <= 0 || u.strength > u.maxStrength) bad(`unità ${u.id}: forza ${u.strength} su ${u.maxStrength}`);
     for (const k of ['morale', 'supply', 'experience', 'entrench'] as const) if (!fin(u[k]) || u[k] < 0 || u[k] > 1) bad(`unità ${u.id}: ${k} = ${u[k]}`);
     if (u.move) {

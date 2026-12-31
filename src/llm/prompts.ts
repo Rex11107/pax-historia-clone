@@ -15,7 +15,7 @@ export const TRANSLATE_TASK = `COMPITO: traduci le direttive del giocatore (ling
 FORMATO DI RISPOSTA:
 {
   "orders": [ { "unit": "<id unità del giocatore>", "mode": "replace" | "append", "orders": [ ORDINE, ... ] } ],
-  "policies": { "tax": "low|normal|high", "mobilization": "peace|partial|full", "infrastructure": "none|normal|heavy", "press": "free|guided|censored", "navy": "reduced|normal|program" },
+  "policies": { "tax": "low|normal|high", "mobilization": "peace|partial|full", "infrastructure": "none|normal|heavy", "press": "free|guided|censored", "navy": "reduced|normal|program", "reserve": "none|normal|large" },
   "recruit": [ { "type": "infantry|cavalry|artillery", "province": <id provincia> } ],
   "declare_war": [ { "target": "<TAG>", "reason": "<casus belli in poche parole>" } ],
   "notes": "<1-3 frasi al giocatore: come hai interpretato le direttive, cosa non è stato possibile>"

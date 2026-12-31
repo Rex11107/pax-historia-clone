@@ -8,6 +8,7 @@ import { controlled, provinceCapacity } from './construction';
 import { campaignEnd, campaignLost, campaignOrders, campaignUnits } from './campaign';
 import type { GameEvent, Tag, Unit, War } from './types';
 import { allied, clamp, di, emit, enemiesOf, nationName, NOBODY, rand, sameSide, The, warsOf, type World } from './world';
+import { baseOf, standing } from './levy';
 import { navalOf } from './navy';
 import { RESOURCES } from './resources';
 import { hasProgram } from './colonial';
@@ -247,7 +248,7 @@ function overseas(w: World, tag: Tag, enemies: Set<Tag>, targets: { p: number; s
   }
 }
 /** Logora: sotto il 45% della forza o senza rifornimenti. */
-const worn = (u: Unit) => u.strength < u.maxStrength * 0.45 || u.supply < 0.35;
+const worn = (u: Unit) => u.strength < Math.min(u.maxStrength * 0.45, baseOf(u) * 0.6) || u.supply < 0.35;
 const hold = (u: Unit) => { u.orders = [{ type: 'entrench', status: 'pending', until: { type: 'day_gte', value: 7 } }]; };
 
 // --- espansione nelle terre di nessuno degli stati locali ---
@@ -393,20 +394,30 @@ export function borderAlert(w: World, tag: Tag, sink: GameEvent[], threats = bor
 }
 
 /** Per ogni nazione, gli uomini stranieri sulle sue terre o nelle province confinanti (esclusa la guarnigione
- *  della propria capitale), una sola passata sulle unità per tutto il mondo. */
+ *  della propria capitale), una sola passata sulle unità per tutto il mondo. Contano le tre province più affollate di
+ *  ciascuno: una concentrazione, non le guarnigioni sparse lungo un confine di cinquemila chilometri (l'Impero Qing
+ *  teneva in allarme la Russia dal primo giorno). */
 export function borderThreats(w: World) {
   const s = w.state;
-  const near = new Map<Tag, Map<Tag, number>>(), armies = new Map<Tag, number>();
+  const near = new Map<Tag, Map<Tag, number>>(), armies = new Map<Tag, number>(), spots = new Map<string, number>(), top = new Map<string, number>();
   for (const u of s.units) {
-    armies.set(u.nation, (armies.get(u.nation) ?? 0) + u.strength);
+    armies.set(u.nation, (armies.get(u.nation) ?? 0) + standing(u));
     if (u.location === s.nations[u.nation]?.capital) continue;
     const seen = new Set<Tag>([s.owner[u.location]]);
     for (const e of w.map.adj[u.location]) seen.add(s.owner[e.to]);
     for (const t of seen) {
       if (t === u.nation || !s.nations[t]) continue;
-      let m = near.get(t); if (!m) near.set(t, (m = new Map()));
-      m.set(u.nation, (m.get(u.nation) ?? 0) + u.strength);
+      const k = `${t}|${u.nation}|${u.location}`;
+      spots.set(k, (spots.get(k) ?? 0) + u.strength);
     }
+  }
+  for (const [k, men] of [...spots].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
+    const [t, who] = k.split('|');
+    const seen = `${t}|${who}`, used = top.get(seen) ?? 0;
+    if (used >= 3) continue;
+    top.set(seen, used + 1);
+    let m = near.get(t); if (!m) near.set(t, (m = new Map()));
+    m.set(who, (m.get(who) ?? 0) + men);
   }
   return { near, armies };
 }
@@ -419,7 +430,7 @@ export function borderThreats(w: World) {
 function peaceArmy(w: World, tag: Tag, sink: GameEvent[]) {
   const s = w.state, n = s.nations[tag], pr = w.profiles[tag], b = n.lastBudget;
   if (pr.micro || !b) return;
-  const men = s.units.reduce((a, u) => a + (u.nation === tag ? u.maxStrength : 0), 0);
+  const men = s.units.reduce((a, u) => a + (u.nation === tag ? baseOf(u) : 0), 0);
   const rebuild = men < 0.7 * pr.armyPeace && pr.armyPeace >= 10000;
   // un corpo a semestre per crescere, uno ogni due mesi per ricostruire
   const every = rebuild ? 8 : 26;
@@ -449,7 +460,8 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     for (let p = 0; p < w.map.size; p++) if (s.owner[p] === tag || s.controller[p] === tag) own.push(p);
     const theater = w.map.hops(own, () => true, 3);
     let mine = 0, theirs = 0;
-    for (const u of s.units) { if (u.nation === tag) mine += u.strength; else if (foes.has(u.nation) && theater[u.location] >= 0) theirs += u.strength; }
+    // chi sta mobilitando conta già i riservisti in viaggio
+    for (const u of s.units) { if (u.nation === tag) mine += u.base !== undefined && n.trained ? Math.max(u.strength, u.maxStrength * 0.9) : u.strength; else if (foes.has(u.nation) && theater[u.location] >= 0) theirs += u.strength; }
     const invaded = s.owner.some((o, p) => o === tag && foes.has(s.controller[p]));
     // contro un nemico molto più debole l'esercito di una guerra passata si congeda lo stesso
     if (!invaded && n.policies.mobilization === 'peace' && mine > 4 * theirs) aiDemobilize(w, tag);
@@ -462,7 +474,7 @@ export function aiEndOfTurn(w: World, sink: GameEvent[]) {
     // 52.000 a Omdurman, e senza un tetto ne arruolavano 130.000 in due mesi
     const levy = s.wars.some((x) => x.campaign && x.defenders[0] === tag) ? 1.2 * w.profiles[tag].armyPeace : Infinity;
     // contano i corpi a ranghi pieni: nascono a un quarto della forza e si riempiono dopo
-    if (s.units.reduce((x, u) => x + (u.nation === tag ? u.maxStrength : 0), 0) < levy && mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 13 || credit) && n.manpower > 20000) {
+    if (s.units.reduce((x, u) => x + (u.nation === tag ? baseOf(u) : 0), 0) < levy && mine < theirs * (invaded ? 3 : 1.5) && (n.treasury > 13 || credit) && n.manpower > 20000) {
       if (n.treasury <= 13 && credit) takeLoan(w, tag, Math.min(loanRoom(w, tag), Math.max(13, Math.round(income * 4))));
       // si arruola dove la leva rende davvero: la popolazione pesata col peso coloniale, come nelle leve del bilancio
       const wpop = (p: { id: number; pop: number }) => p.pop * colonialWeight(w, tag, p.id);

@@ -1,3 +1,4 @@
+import { seedReserves } from './levy';
 import { seedNavies } from './navy';
 import { GameMap } from './map';
 import type { GameState, MapData, NationProfile, NationState, Tag, Unit, UnitType } from './types';
@@ -50,7 +51,7 @@ export function newGame(mapData: MapData, player: Tag = 'ITA', seed = 'regnum'):
       warExhaustion: 0,
       rail: pr.rail,
       opinion: {},
-      policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal' },
+      policies: { tax: 'normal', mobilization: 'peace', infrastructure: 'normal', press: 'guided', navy: 'normal', reserve: 'normal' },
       capital: map.locate(pr.capital[0], pr.capital[1], tag) ?? map.nearest(pr.capital[0], pr.capital[1], tag),
       alive: true,
       turnLosses: 0,
@@ -116,6 +117,7 @@ export function newGame(mapData: MapData, player: Tag = 'ITA', seed = 'regnum'):
     home.strength -= x.strength; home.maxStrength -= x.strength;
     state.units.push({ ...home, id: `${home.id}-${at.id}`, name: x.name, strength: x.strength, maxStrength: x.strength, location: at.id, orders: [], move: null });
   }
+  seedReserves(state);
   return w;
 }
 

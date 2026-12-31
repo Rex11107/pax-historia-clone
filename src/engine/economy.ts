@@ -13,6 +13,8 @@ import { tributeOf } from './vassals';
 import { colonyIncome } from './colonial';
 import { applyBudget, borrow, LOAN_MARKUP, post, repay } from './ledger';
 import { controlOf, CONTROL_STABILITY, debtCap, debtCapYears, debtRate, weeklyCredit } from './credit';
+import { serviceOf, standing } from './levy';
+import { RESERVE_POLICY } from '../scenario/levy1881';
 import { popAt, populations } from './population';
 import { placeName } from '../scenario/nomiProvince';
 
@@ -23,10 +25,11 @@ export const POLICY_EFFECTS = {
     normal: { income: 1, stability: 0, label: 'Imposte ordinarie' },
     high: { income: 1.2, stability: -8, label: 'Imposte alte' },
   },
+  // gli uomini in più li chiama la riserva (levy.ts) e si pagano da sé: qui resta il sovrapprezzo di cavalli, treni e indennità
   mobilization: {
     peace: { upkeep: 1, manpower: 1, stability: 0, label: 'Esercito di pace' },
-    partial: { upkeep: 1.5, manpower: 2.2, stability: -2, label: 'Mobilitazione parziale' },
-    full: { upkeep: 2.2, manpower: 4, stability: -6, label: 'Mobilitazione generale' },
+    partial: { upkeep: 1.1, manpower: 2.2, stability: -2, label: 'Mobilitazione parziale' },
+    full: { upkeep: 1.2, manpower: 4, stability: -6, label: 'Mobilitazione generale' },
   },
   infrastructure: {
     none: { cost: 0, rail: 0, label: 'Nessun investimento' },
@@ -44,6 +47,7 @@ export const POLICY_EFFECTS = {
     normal: { cost: 1, label: 'Flotta ordinaria' },
     program: { cost: 1, label: 'Programma navale' },
   },
+  reserve: RESERVE_POLICY,
 } as const;
 
 export const RECRUIT: Record<UnitType, { men: number; cost: number; label: string }> = {
@@ -144,7 +148,7 @@ export function budget(w: World, tag: Tag, idx?: ProvinceIndex): Budget {
   // costo per arma (corte 01, capo 12): cavalli e pezzi costano più dei fanti
   const men = s.units.filter((u) => u.nation === tag).reduce((x, u) => x + u.strength * UPKEEP_ARM[u.type], 0);
   const soldier = pr?.armyCost ?? Math.min(1, (LEVY_SHARE * ordinary) / (UPKEEP_PER_THOUSAND * Math.max(1, (pr?.armyPeace ?? 5000) / 1000)));
-  const upkeep = (men / 1000) * UPKEEP_PER_THOUSAND * soldier * POLICY_EFFECTS.mobilization[pol.mobilization].upkeep * warCost(w, tag) * gov.upkeep;
+  const upkeep = (men / 1000) * UPKEEP_PER_THOUSAND * soldier * POLICY_EFFECTS.mobilization[pol.mobilization].upkeep * RESERVE_POLICY[pol.reserve ?? 'normal'].upkeep * warCost(w, tag) * gov.upkeep;
   // amministrazione: cresce con la dimensione dello Stato; governare territori occupati costa
   const administration = income * (0.08 + Math.min(0.06, provinces * 0.0003)) + occupied * 0.02;
   // spese civili (scuole, giustizia, sanità, lavori): una parte delle entrate ordinarie che cresce negli anni
@@ -231,6 +235,7 @@ export function weeklyEconomy(w: World, sink: GameEvent[]) {
 export function setPolicy<K extends keyof Policies>(w: World, tag: Tag, key: K, value: Policies[K]): string | null {
   const opts = Object.keys(POLICY_EFFECTS[key]);
   if (!opts.includes(value as string)) return `valore non valido per ${key}: ${value}`;
+  if (key === 'reserve' && !serviceOf(tag).reserve) return 'senza leva obbligatoria non c\'è una riserva da istruire';
   if (key === 'tax' && value === 'low' && controlOf(w, tag)) return 'i creditori che amministrano le entrate non permettono di abbassare le imposte';
   if (key === 'navy' && value === 'program' && !w.map.provinces.some((p) => p.coast && w.state.owner[p.id] === tag)) return 'senza coste non si costruisce una flotta';
   w.state.nations[tag].policies[key] = value;
@@ -277,7 +282,7 @@ export function aiMobilize(w: World, tag: Tag) {
   const foes = enemiesOf(s, tag);
   if (!foes.size) { n.policies.mobilization = 'peace'; return; }
   let mine = 0, theirs = 0;
-  for (const u of s.units) { if (u.nation === tag) mine += u.strength; else if (foes.has(u.nation)) theirs += u.strength; }
+  for (const u of s.units) { if (u.nation === tag) mine += standing(u); else if (foes.has(u.nation)) theirs += standing(u); }
   const invaded = s.owner.some((o, p) => o === tag && foes.has(s.controller[p]) && w.map.provinces[p].modern === w.map.provinces[n.capital].modern);
   n.policies.mobilization = invaded || theirs >= mine * 0.6 ? 'full' : theirs >= mine * 0.2 ? 'partial' : 'peace';
 }
@@ -308,6 +313,7 @@ export function aiFinances(w: World, tag: Tag) {
   // in guerra si va prima a debito: le imposte si alzano solo a casse quasi vuote
   if (margin < 0 && n.treasury < (war ? 0.15 : 0.5) * reserve) {
     if (pol.navy === 'program') pol.navy = 'normal';
+    else if (pol.reserve === 'large') pol.reserve = 'normal';
     else if (pol.infrastructure === 'heavy') pol.infrastructure = 'normal';
     else if (pol.tax === 'low') pol.tax = 'normal';
     else if (pol.tax === 'normal') pol.tax = 'high';
@@ -325,6 +331,7 @@ export function aiFinances(w: World, tag: Tag) {
   // poi si spende l'avanzo
   const coast = w.map.provinces.some((p) => p.coast && s.owner[p.id] === tag);
   if (pol.navy === 'normal' && coast && pr.naval >= 15 && navalOf(w, tag) < 100) pol.navy = 'program';
+  else if (pol.reserve === 'normal' && pr.major && serviceOf(tag).reserve && pr.rivals.length) pol.reserve = 'large';
   else if (pol.infrastructure === 'normal' && n.rail < 100) pol.infrastructure = 'heavy';
   else if (margin > 0.2 && pol.tax === 'normal' && !controlOf(w, tag)) pol.tax = 'low';
 }
@@ -337,10 +344,11 @@ export function aiDemobilize(w: World, tag: Tag) {
   if (Math.floor(w.state.day / 7) % 4) return;
   const s = w.state;
   const mine = s.units.filter((u) => u.nation === tag);
-  if (mine.reduce((a, u) => a + u.strength, 0) <= w.profiles[tag].armyPeace * (1 + (0.015 * s.day) / 365.25) * 1.1) return;
+  if (mine.reduce((a, u) => a + standing(u), 0) <= w.profiles[tag].armyPeace * (1 + (0.015 * s.day) / 365.25) * 1.1) return;
   const u = mine.filter((x) => x.id.startsWith(`${tag}-r`) && !x.inBattle && s.controller[x.location] === tag).pop();
   if (!u) return;
-  s.nations[tag].manpower += Math.round(u.strength);
+  s.nations[tag].manpower += Math.round(standing(u));
+  if (serviceOf(tag).reserve) s.nations[tag].trained = (s.nations[tag].trained ?? 0) + (u.strength - standing(u));
   s.units.splice(s.units.indexOf(u), 1);
 }
 
