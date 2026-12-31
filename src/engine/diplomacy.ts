@@ -4,8 +4,8 @@ import { transfer } from './ledger';
 import { geoKm } from './map';
 import { endSubjection, followers, subjectOf, warBlock } from './vassals';
 import { payIndemnity, peaceAnswer, type Demand } from './peace';
-import type { GameEvent, Tag, TreatyType, War } from './types';
-import { al, allied, atWar, canEnter, changeOpinion, dal, di, emit, newId, opinion, shortName, the, The, treatyBetween, warsOf, type World } from './world';
+import type { GameEvent, Tag, Treaty, TreatyType, War } from './types';
+import { al, allied, atWar, canEnter, changeOpinion, dal, di, emit, newId, opinion, shortName, the, The, treatyBetween, verb, warsOf, type World } from './world';
 import { placeName } from '../scenario/nomiProvince';
 
 export const TREATY_LABEL: Record<TreatyType, string> = {
@@ -28,7 +28,10 @@ export interface Proposal {
   against?: Tag;
 }
 
-export function declareWar(w: World, a: Tag, b: Tag, reason: string, sink?: GameEvent[]): string | null {
+/** Il trattato chiama in guerra l'altra parte se `a` attacca `b`? Un'alleanza può valere solo contro certi nemici (corte 06, capo 3). */
+export const calledBy = (t: Treaty, a: Tag, b: Tag): boolean => !t.violated && ((t.type === 'alliance' && (!t.against || t.against.includes(a))) || (t.type === 'guarantee' && t.b === b));
+
+export function declareWar(w: World, a: Tag, b: Tag, reason: string, sink?: GameEvent[], opts: { local?: boolean } = {}): string | null {
   const s = w.state;
   if (a === b || !s.nations[a] || !s.nations[b]) return 'nazioni non valide';
   if (!s.nations[a].alive || !s.nations[b].alive) return 'nazione non più esistente';
@@ -56,13 +59,14 @@ export function declareWar(w: World, a: Tag, b: Tag, reason: string, sink?: Game
   // non quando chi attacca è a sua volta un soggetto dello stesso signore: il signore non combatte i suoi soggetti
   if (lord && lord.overlord !== a && subjectOf(w, a)?.overlord !== lord.overlord && s.nations[lord.overlord]?.alive && !atWar(s, lord.overlord, a) && !allied(s, lord.overlord, a)) {
     const men = (t: Tag) => s.units.reduce((x, u) => x + (u.nation === t ? u.strength : 0), 0);
-    if (lord.level !== 'tributario' || men(lord.overlord) > men(a)) { defenders.push(lord.overlord); callers.push(lord.overlord); }
+    // `local`: una guerra della storia fra vicini, che il signore del tributario lasciò correre (la Porta per la Bulgaria nel 1885)
+    if (lord.level !== 'tributario' || (!opts.local && men(lord.overlord) > men(a))) { defenders.push(lord.overlord); callers.push(lord.overlord); }
   }
   for (const t of s.treaties) {
     if (t.violated) continue;
     const other = t.a === b ? t.b : t.b === b ? t.a : null;
     if (!other || other === a || defenders.includes(other)) continue;
-    if (t.type === 'alliance' || (t.type === 'guarantee' && t.b === b)) {
+    if (calledBy(t, a, b)) {
       if (atWar(s, other, a) || allied(s, other, a)) continue;
       defenders.push(other); callers.push(other);
     }
@@ -81,7 +85,7 @@ export function declareWar(w: World, a: Tag, b: Tag, reason: string, sink?: Game
   s.wars.push(war);
   changeOpinion(s, b, a, -50);
   for (const n of Object.keys(s.nations)) if (n !== a && n !== b) changeOpinion(s, n, a, broken ? -15 : -4);
-  emit(w, { type: 'war_declared', nations: [a, ...defenders], text: `${The(w, a)} dichiara guerra ${al(w, b)}${reason ? ` (${reason})` : ''}.${callers.length ? ` In virtù dei trattati entrano in guerra: ${callers.map((c) => the(w, c)).join(', ')}.` : ''}${pact ? ' Il patto di non aggressione è stato violato.' : ''}${guarantee ? ` ${The(w, a)} viola la garanzia che aveva dato.` : ''}` }, sink);
+  emit(w, { type: 'war_declared', nations: [a, ...defenders], text: `${The(w, a)} ${verb(w, a, 'dichiara', 'dichiarano')} guerra ${al(w, b)}${reason ? ` (${reason})` : ''}.${callers.length ? ` In virtù dei trattati entrano in guerra: ${callers.map((c) => the(w, c)).join(', ')}.` : ''}${pact ? ' Il patto di non aggressione è stato violato.' : ''}${guarantee ? ` ${The(w, a)} viola la garanzia che aveva dato.` : ''}` }, sink);
   if (a === s.player || b === s.player || callers.includes(s.player)) {
     s.situations.push({ id: war.id, title: war.name, startDay: s.day, nations: [a, ...defenders], summary: `Guerra in corso: ${the(w, a)} contro ${defenders.map((d) => the(w, d)).join(', ')}.` });
   }
@@ -198,7 +202,7 @@ export function addTreaty(w: World, type: TreatyType, a: Tag, b: Tag, years: num
   if (existing) existing.endDay = years ? s.day + years * 365 : null;
   else s.treaties.push({ id: newId(s, 't'), type, a, b, startDay: s.day, endDay: years ? s.day + Math.round(years * 365) : null });
   changeOpinion(s, a, b, 8); changeOpinion(s, b, a, 8);
-  emit(w, { type: 'treaty_signed', nations: [a, b], text: `${type === 'alliance' || type === 'guarantee' ? 'Firmata una' : 'Firmato un'} ${TREATY_LABEL[type]} fra ${the(w, a)} e ${the(w, b)}${years ? ` per ${years} anni` : ''}.` }, sink);
+  emit(w, { type: 'treaty_signed', nations: [a, b], text: `${type === 'alliance' ? 'Firmata un\'' : type === 'guarantee' ? 'Firmata una ' : 'Firmato un '}${TREATY_LABEL[type]} fra ${the(w, a)} e ${the(w, b)}${years ? ` per ${years} anni` : ''}.` }, sink);
 }
 
 /**
@@ -270,12 +274,12 @@ export const SUBSIDY_OPINION_YEAR = 20;
  * Alleanze incompatibili (corte 06, capo 7): non ci si allea con chi è alleato di un proprio rivale o è in guerra con
  * un proprio alleato. Si guarda in tutti e due i versi. Prima l'Italia firmava quattro alleanze con potenze rivali.
  */
-export function allianceConflict(w: World, a: Tag, b: Tag): string | null {
+export function allianceConflict(w: World, a: Tag, b: Tag, bloc: Tag[] = []): string | null {
   const s = w.state;
   const alliesOf = (t: Tag) => s.treaties.filter((x) => !x.violated && x.type === 'alliance' && (x.a === t || x.b === t)).map((x) => (x.a === t ? x.b : x.a));
   for (const [x, y] of [[a, b], [b, a]]) {
     const rivals = new Set(w.profiles[x]?.rivals ?? []);
-    const enemyAlly = alliesOf(y).find((t) => rivals.has(t));
+    const enemyAlly = alliesOf(y).find((t) => rivals.has(t) && !bloc.includes(t));
     if (enemyAlly) return `${The(w, y)} è alleato ${di(w, enemyAlly)}, rivale ${di(w, x)}`;
     const atWarWith = alliesOf(x).find((t) => atWar(s, y, t));
     if (atWarWith) return `${The(w, y)} è in guerra con ${the(w, atWarWith)}, alleato ${di(w, x)}`;

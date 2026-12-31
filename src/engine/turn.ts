@@ -1,5 +1,7 @@
 import { weeklyNavalWar } from './naval-war';
 import { weeklyNavy } from './navy';
+import { weeklyChancery } from './chancery';
+import { weeklyCrises } from './crises';
 import { aiColonize, aiEndOfTurn, aiPlan } from './ai';
 import { resolveBattles } from './combat';
 import { updateDeserts } from './desert';
@@ -47,6 +49,8 @@ export const WEEKLY_PHASES: [string, (w: World, sink: GameEvent[]) => void][] = 
   ['ia', aiEndOfTurn],
   ['colonie', weeklyColonial],
   ['espansione', aiColonize],
+  ['cancelleria', weeklyChancery],
+  ['crisi', weeklyCrises],
   ['trattati', expireTreaties],
   ['deserti', updateDeserts],
 ];
