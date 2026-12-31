@@ -98,7 +98,7 @@ export async function talk(cfg: LLMConfig, w: World, tag: Tag, text: string, off
     { role: 'user', content: `[SITUAZIONE ATTUALE — riservata]\n${bilateralView(w, tag)}\n\nREGOLE DI COMPORTAMENTO IN VIGORE:\n${rules.map((r) => `- ${r}`).join('\n') || '- nessuna particolare'}\n\n[MESSAGGIO DEL GOVERNO DI ${nationName(w, me).toUpperCase()}]\n${text.slice(0, 1500)}${offerTxt}` },
   ];
   const model = cfg.diplomacyModel || cfg.model;
-  const json = await chatJSON(cfg, messages, { model, temperature: 0.85, maxTokens: 700, signal });
+  const json = await chatJSON(cfg, messages, { model, temperature: 0.7, maxTokens: 700, signal });
   const reply = typeof json.reply === 'string' && json.reply.trim() ? json.reply.trim() : '…';
   const intent = ['none', 'accept', 'reject', 'counter', 'propose'].includes(String(json.intent)) ? String(json.intent) : 'none';
   let proposal = parseProposal(w, json.proposal, tag);

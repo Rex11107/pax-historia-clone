@@ -6,7 +6,7 @@ import { newGame, profilesFor } from './engine/setup';
 import { runTurn } from './engine/turn';
 import type { GameEvent, MapData, Tag, TurnReport } from './engine/types';
 import type { World } from './engine/world';
-import type { LLMConfig } from './llm/client';
+import { totalTokens, usage, usageSince, type LLMConfig, type Usage } from './llm/client';
 import { acceptOffer, talk, type TalkResult } from './llm/agents';
 import { fallbackNarrative, memorySummaryFallback, narrate, recordMemory, translate } from './llm/gm';
 import type { Proposal } from './engine/diplomacy';
@@ -19,6 +19,8 @@ export interface TurnOutcome {
   applied: string[];
   errors: string[];
   aiError?: string;
+  /** consumo del modello in questa settimana */
+  usage?: Usage;
   extraEvents: GameEvent[];
 }
 
@@ -57,7 +59,7 @@ export class Game {
     if (this.busy) throw new Error('turno già in corso');
     this.busy = true;
     const w = this.world;
-    const pre: GameEvent[] = [];
+    const pre: GameEvent[] = [], before = { ...usage };
     const out: TurnOutcome = { report: null as unknown as TurnReport, narrative: '', notes: '', applied: [], errors: [], extraEvents: pre };
     try {
       if (directive.trim()) {
@@ -79,7 +81,7 @@ export class Game {
       let summary = '';
       if (this.hasKey && !out.aiError) {
         try {
-          const n = await narrate(this.config, w, report, report.events);
+          const n = await narrate(this.config, w, report, report.events, undefined, this.config.tokenCap ? this.config.tokenCap - totalTokens(usageSince(before)) : Infinity);
           out.narrative = n.narrative; summary = n.summary;
           if (n.worldApplied.length) out.applied.push(...n.worldApplied.map((x) => `mondo: ${x}`));
         } catch (e) { out.aiError = (e as Error).message; }
@@ -90,6 +92,8 @@ export class Game {
       if (w.state.dispatches.length > 30) w.state.dispatches.splice(0, w.state.dispatches.length - 30);
       onPhase('salvataggio');
       await this.save('auto');
+      const spent = usageSince(before);
+      if (spent.calls) out.usage = spent;
       this.lastOutcome = out;
       return out;
     } finally {

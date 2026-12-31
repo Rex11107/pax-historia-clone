@@ -9,11 +9,9 @@ import { RESOURCES, type ResourceId } from '../engine/resources';
 import { contractsOf, effectiveResources } from '../engine/trade';
 import { politicsSummary } from '../engine/politics';
 import { cabinetSummary } from '../engine/ministers';
-import { BUILDINGS, buildings, industryOf, logistics, projects, type BuildingId } from '../engine/construction';
+import { BUILDINGS, buildings, industryOf, logistics, projects } from '../engine/construction';
 import { subjects } from '../engine/vassals';
 import { researchSummary } from '../engine/research';
-import { compositionText } from '../engine/ethnic';
-import { claimsOn } from '../engine/claims';
 import { worldMode } from '../engine/chancery';
 
 /** Stati soggetti che riguardano una nazione. */
@@ -21,7 +19,6 @@ export function subjectSummary(w: World, tag: Tag): string {
   const l = subjects(w).filter((x) => x.overlord === tag || x.subject === tag);
   return l.length ? l.map((x) => x.overlord === tag ? `${x.subject} è nostro ${x.level} (desiderio di indipendenza ${Math.round(x.liberty)})` : `siamo ${x.level} di ${x.overlord} (desiderio di indipendenza ${Math.round(x.liberty)})`).join('; ') : 'nessuno';
 }
-const works = (w: World, id: number) => { const l = buildings(w)[id]; return (Object.keys(l) as BuildingId[]).filter((b) => l[b]).map((b) => `${BUILDINGS[b].label} ${l[b]}`).join(', '); };
 import type { Tag } from '../engine/types';
 import { atWar, enemiesOf, formatDate, nationName, opinion, warsOf, type World } from '../engine/world';
 import { trainedOf } from '../engine/levy';
@@ -83,10 +80,25 @@ export function tradeSummary(w: World, tag: Tag): string {
   return c.length ? c.map((x) => x.buyer === tag ? `compra ${x.qty} ${RESOURCES[x.res].label} da ${x.seller} (${x.price.toFixed(2)} M/sett.)` : `vende ${x.qty} ${RESOURCES[x.res].label} a ${x.buyer} (${x.price.toFixed(2)} M/sett.)`).join('; ') : 'nessuno';
 }
 
-/** Profili statici di tutte le nazioni: blocco stabile, cacheabile. */
-export function nationsBlock(w: World): string {
-  return Object.values(w.profiles)
-    .filter((p) => w.state.nations[p.tag])
+/**
+ * Le nazioni che contano adesso per il giocatore: grandi potenze, vicini, chi è in guerra, chi ha trattati o questioni aperte con noi,
+ * più quelle nominate da chi chiama (gli eventi del turno). Prima si mandavano 166 profili a ogni chiamata (corte 09, capo 3).
+ */
+export function relevantNations(w: World, extra: Iterable<Tag> = []): Tag[] {
+  const s = w.state, me = s.player;
+  const out = new Set<Tag>([me, ...extra]);
+  for (const p of Object.values(w.profiles)) if (p.major) out.add(p.tag);
+  w.map.provinces.forEach((p) => { if (s.owner[p.id] === me) w.map.adj[p.id].forEach((e) => out.add(s.owner[e.to])); });
+  for (const x of warsOf(s, me)) for (const t of [...x.attackers, ...x.defenders]) if (w.profiles[t]?.major || x.attackers[0] === t || x.defenders[0] === t) out.add(t);
+  for (const t of s.treaties) if (!t.violated && (t.a === me || t.b === me)) { out.add(t.a); out.add(t.b); }
+  for (const x of s.situations) if (x.nations.includes(me)) for (const t of x.nations) out.add(t);
+  for (const x of subjects(w)) if (x.subject === me) out.add(x.overlord);
+  return [...out].filter((t) => s.nations[t]?.alive && w.profiles[t]).sort();
+}
+
+/** Profili statici delle nazioni date: blocco che cambia di rado, quindi il provider può tenerlo in cache. */
+export function nationsBlock(w: World, tags: Tag[] = relevantNations(w)): string {
+  return tags.map((t) => w.profiles[t])
     .map((p) => `${p.tag} ${p.name} — ${p.government}; ${p.leader}. Industria ${p.industry}, qualità militare ${p.militaryQuality}, coesione ${p.cohesion}, finanze ${p.finance}, marina ${p.naval}. Obiettivi: ${p.goals.join('; ')}. Linee rosse: ${p.redLines.join('; ') || '—'}.`)
     .join('\n');
 }
@@ -149,21 +161,33 @@ export function worldDigest(w: World): string {
   return lines.join('\n');
 }
 
-/** Elenco province utili per tradurre ordini: proprie, confinanti, vicino alle unità. */
-export function provinceIndex(w: World): string {
-  const s = w.state;
-  const me = s.player;
+/** Quante province al più nell'elenco per gli ordini. */
+export const MAX_PROVINCES = 260;
+
+/**
+ * Elenco delle province utili per tradurre ordini: quelle nominate nella direttiva, quelle a due passi dalle nostre unità, le nostre
+ * di confine, poi le altre nostre finché c'è posto. Prima il Regno Unito ne mandava migliaia, con popoli e opere che agli ordini
+ * non servono.
+ */
+export function provinceIndex(w: World, directive = ''): string {
+  const s = w.state, me = s.player;
   const ids = new Set<number>();
-  w.map.provinces.forEach((p) => {
-    if (s.owner[p.id] === me || s.controller[p.id] === me) { ids.add(p.id); w.map.adj[p.id].forEach((e) => ids.add(e.to)); }
-  });
-  for (const u of s.units.filter((x) => x.nation === me)) w.map.adj[u.location].forEach((e) => w.map.adj[e.to].forEach((f) => ids.add(f.to)));
+  const add = (l: Iterable<number>) => { for (const id of l) if (ids.size < MAX_PROVINCES) ids.add(id); };
+  const text = ` ${normalize(directive)} `;
+  if (text.trim()) add(w.map.provinces.filter((p) => [p.name, placeName(p)].some((n) => { const q = normalize(n); return q.length > 2 && text.includes(` ${q} `); })).map((p) => p.id));
+  const mine = s.units.filter((x) => x.nation === me);
+  for (const u of mine) add([u.location, ...w.map.adj[u.location].map((e) => e.to)]);
+  for (const u of mine) for (const e of w.map.adj[u.location]) add(w.map.adj[e.to].map((f) => f.to));
+  const own = w.map.provinces.filter((p) => s.owner[p.id] === me || s.controller[p.id] === me).map((p) => p.id);
+  add(own.filter((id) => w.map.adj[id].some((e) => s.controller[e.to] !== me)));
+  for (const id of own) add(w.map.adj[id].filter((e) => atWar(s, me, s.controller[e.to])).map((e) => e.to));
+  add(own);
   return [...ids].sort((a, b) => a - b).map((id) => {
     const p = w.map.provinces[id];
     const tag = (t: string) => t || 'nessuno';
-    const rs = w.map.resources[id];
     const piste = w.map.adj[id].filter((e) => e.route).map((e) => e.to);
-    return `${id} ${placeName(p)} [${tag(s.controller[id])}${s.owner[id] !== s.controller[id] ? `, di ${tag(s.owner[id])}` : ''}; ${p.impassable ? `deserto intransitabile (${p.region})` : TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}${piste.length ? `; piste verso ${piste.join(', ')}` : ''}${rs.length ? `; ${rs.map((r) => RESOURCES[r].label).join(', ')}` : ''}${works(w, id) ? `; opere: ${works(w, id)}` : ''}${p.impassable ? '' : `; popolazione: ${compositionText(w, id)}`}${claimsOn(w, id).length ? `; rivendicata da ${claimsOn(w, id).map((c) => `${c.nation} (${c.strength})`).join(', ')}` : ''}]`;
+    const fort = buildings(w)[id].fortezza;
+    return `${id} ${placeName(p)} [${tag(s.controller[id])}${s.owner[id] !== s.controller[id] ? `, di ${tag(s.owner[id])}` : ''}; ${p.impassable ? `deserto intransitabile (${p.region})` : TERRAIN_NAME[p.terrain]}${p.oasis ? ', oasi' : ''}${p.coast ? ', costa' : ''}${piste.length ? `; piste verso ${piste.join(', ')}` : ''}${fort ? `; fortezza ${fort}` : ''}]`;
   }).join('\n');
 }
 

@@ -1,10 +1,11 @@
-// Impostazioni (chiave API inclusa) e salvataggi, solo sul dispositivo.
+// Impostazioni e salvataggi, solo sul dispositivo; la chiave API a parte e solo cifrata (vault.ts).
 // Nell'APK Preferences usa lo storage privato dell'app Android; nel browser localStorage.
 // I salvataggi vanno in IndexedDB (stato completo in JSON).
 
 import { Preferences } from '@capacitor/preferences';
 import { DEFAULT_CONFIG, type LLMConfig } from '../llm/client';
 import type { GameState } from '../engine/types';
+import { openText, sealText, type Sealed } from './vault';
 
 const KEY = 'regnum.settings.v1';
 
@@ -18,20 +19,60 @@ export interface Settings extends LLMConfig {
   colonialMode?: 'storico' | 'libero';
   /** agenda storica, plausibile o nessuna (engine/chancery.ts) */
   worldMode?: 'storica' | 'plausibile' | 'libera';
+  /** avviso sulla chiave da mostrare nelle impostazioni (non si salva) */
+  keyNotice?: string;
 }
 
-export async function loadSettings(): Promise<Settings> {
+/** La chiave API, solo cifrata (vault.ts), in una voce a parte dalle impostazioni. */
+const SECRET = 'regnum.secret.v1';
+/** Il disco delle impostazioni e la cassaforte: si sostituiscono nei test. */
+export interface SettingsIO { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>; remove(key: string): Promise<void>; seal(text: string): Promise<Sealed>; open(x: Sealed): Promise<string | null> }
+const device: SettingsIO = {
+  get: async (key) => (await Preferences.get({ key })).value,
+  set: (key, value) => Preferences.set({ key, value }),
+  remove: (key) => Preferences.remove({ key }),
+  seal: (t) => sealText(t),
+  open: (x) => openText(x),
+};
+
+export async function loadSettings(io: SettingsIO = device): Promise<Settings> {
+  const base: Settings = { apiKey: '', ...DEFAULT_CONFIG, animate: true };
   try {
-    const { value } = await Preferences.get({ key: KEY });
-    const v = value ? JSON.parse(value) : {};
-    return { apiKey: '', ...DEFAULT_CONFIG, animate: true, ...v };
+    const value = await io.get(KEY);
+    const v = (value ? JSON.parse(value) : {}) as Partial<Settings>;
+    const out: Settings = { ...base, ...v, apiKey: '' };
+    delete out.keyNotice;
+    if (v.apiKey) {
+      // impostazioni di una versione vecchia, con la chiave in chiaro: si cifra subito e il testo in chiaro sparisce. Se non si
+      // riesce a cifrare la chiave resta in uso e dov'era: non si perde
+      out.apiKey = v.apiKey;
+      try { await saveSettings(out, io); } catch { out.keyNotice = 'La chiave API non si è potuta cifrare su questo dispositivo.'; }
+      return out;
+    }
+    const secret = await io.get(SECRET);
+    if (secret) {
+      const key = await io.open(JSON.parse(secret) as Sealed);
+      if (key === null) out.keyNotice = 'La chiave API salvata non si apre su questo dispositivo: va inserita di nuovo.';
+      else out.apiKey = key;
+    }
+    return out;
   } catch {
-    return { apiKey: '', ...DEFAULT_CONFIG, animate: true };
+    return base;
   }
 }
 
-export async function saveSettings(s: Settings) {
-  await Preferences.set({ key: KEY, value: JSON.stringify(s) });
+/** Salva le impostazioni senza la chiave, che va cifrata a parte. Se la cifratura fallisce lancia un errore e non scrive la chiave in chiaro. */
+export async function saveSettings(s: Settings, io: SettingsIO = device) {
+  const { apiKey, keyNotice: _notice, ...rest } = s;
+  let failed: unknown;
+  try {
+    if (apiKey) await io.set(SECRET, JSON.stringify(await io.seal(apiKey)));
+    else await io.remove(SECRET);
+  } catch (e) { failed = e; }
+  // le altre scelte si salvano comunque; solo se sul disco c'è ancora l'unica copia della chiave (versione vecchia) non si tocca niente
+  if (failed && (JSON.parse((await io.get(KEY)) ?? '{}') as Partial<Settings>).apiKey) throw failed;
+  await io.set(KEY, JSON.stringify(rest));
+  if (failed) throw failed;
 }
 
 const DB = 'regnum-saves';
