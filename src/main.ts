@@ -12,6 +12,7 @@ import type { MapData } from './engine/types';
 import { NATIONS } from './scenario/europe1881';
 import { listSaves, loadGame, loadSettings } from './storage/storage';
 import { App } from './ui/app';
+import { setTextSize } from './ui/layout';
 import { installUpdate, isNewer, latestRelease } from './update';
 import { $, h, show } from './ui/dom';
 
@@ -22,6 +23,7 @@ async function boot() {
       loadSettings(),
       fetch('data/europe1881.json').then((r) => { if (!r.ok) throw new Error(`mappa non trovata (${r.status})`); return r.json() as Promise<MapData>; }),
     ]);
+    setTextSize(settings.textSize);
     const app = new App(mapData, settings);
     (window as unknown as { app: App }).app = app;
     const saves = await listSaves().catch(() => []);

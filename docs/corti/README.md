@@ -15,5 +15,6 @@ Ogni motore del gioco è giudicato da una corte indipendente: un accusatore stud
 | 08 | Mappa, territorio e scenario iniziale | **fatto** (`08-mappa/accusa.md`) | **fatto** (`08-mappa/verdetto.md`; accusa e giuria nella stessa sessione) |
 | 09 | Livello LLM | **fatto** (`09-llm/accusa.md`) | **fatto** (`09-llm/verdetto.md`; accusa e giuria nella stessa sessione) |
 | 10 | Interfaccia, salvataggi e aggiornamenti | **fatto** (`10-interfaccia/accusa.md`) | **fatto** (`10-interfaccia/verdetto.md`; accusa e giuria nella stessa sessione) |
+| 11 | Aspetto, impostazioni e governo della partita | **fatto** (`11-interfaccia-2/accusa.md`, `difesa.md`) | **fatto e applicato** (`11-interfaccia-2/verdetto.md`; stessa sessione, prove su schermate e misure) |
 
 Piano di implementazione che unisce tutti i verdetti: `PIANO.md`.
