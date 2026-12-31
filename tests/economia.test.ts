@@ -292,7 +292,8 @@ describe('scelte di spesa (corte 03, punti 7, 10, 11)', () => {
     n.lastBudget = { ...budget(w, 'GBR'), net: 10 };
     n.treasury = 1000;
     for (let i = 0; i < 13; i++) { w.state.day += 7; aiFinances(w, 'GBR'); }
-    expect([n.policies.navy, n.policies.infrastructure]).not.toEqual(['normal', 'normal']);
+    // dal blocco D3 l'avanzo può andare anche alle grandi manovre
+    expect([n.policies.navy, n.policies.reserve, n.policies.infrastructure]).not.toEqual(['normal', 'normal', 'normal']);
     n.lastBudget = { ...n.lastBudget, net: -10 };
     n.treasury = 0;
     for (let i = 0; i < 39; i++) { w.state.day += 7; aiFinances(w, 'GBR'); }
