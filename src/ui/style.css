@@ -38,11 +38,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* --- struttura di gioco --- */
 .game { position: fixed; inset: 0; }
 .top { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--top) + var(--safe-t)); padding: var(--safe-t) 12px 0; display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--paper); z-index: 5; }
-.top-id { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.top-id { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; flex: none; }
+.top-id .war { color: #f0a4a9; }
 .date { font: italic 600 1.15rem var(--serif); white-space: nowrap; }
 .top-nation { font-size: 0.78rem; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stats { display: flex; gap: 12px; margin-left: auto; font-size: 0.82rem; overflow-x: auto; scrollbar-width: none; }
+.stats { display: flex; gap: 12px; margin-left: auto; min-width: 0; font-size: 0.82rem; overflow-x: auto; scrollbar-width: none; }
 .stats span { white-space: nowrap; opacity: 0.9; }
+@media (max-width: 480px) { .top { gap: 8px; } .stats { gap: 8px; font-size: 0.75rem; } .date { font-size: 1.05rem; } }
 .stats b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats small.pos { color: #9fd1ad; } .stats small.neg { color: #f0a4a9; }
 .stats .war { color: #f0a4a9; font-weight: 700; }
@@ -62,6 +64,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabs) + var(--safe-b)); padding-bottom: var(--safe-b); display: grid; grid-template-columns: repeat(4, 1fr) auto; background: var(--paper); border-top: 1px solid var(--rule); z-index: 6; }
 .tabs button:not(.end-turn) { background: none; border: 0; padding: 0 2px; font-size: 0.88rem; font-weight: 500; color: var(--muted); cursor: pointer; position: relative; }
 .tabs button.active { color: var(--ink); }
+.tabs button.due::after { content: ''; position: absolute; top: 10px; right: 12%; width: 8px; height: 8px; border-radius: 50%; background: var(--wax); }
+.list li.agenda.urgente { border-left: 3px solid var(--wax); padding-left: 9px; }
+.list li.agenda.da-fare { border-left: 3px solid var(--brass); padding-left: 9px; }
+.mood-good { color: var(--pos); }
+.mood-cold { color: var(--muted); }
+.mood-bad { color: var(--wax); font-weight: 600; }
 .tabs button.active::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; background: var(--brass); }
 
 .sheet { position: absolute; left: 0; right: 0; bottom: calc(var(--tabs) + var(--safe-b)); max-height: 64%; display: flex; flex-direction: column; background: var(--paper); border-top: 2px solid var(--ink); z-index: 5; transform: translateY(105%); transition: transform 0.22s ease-out; box-shadow: 0 -8px 24px rgba(31, 42, 51, 0.18); }

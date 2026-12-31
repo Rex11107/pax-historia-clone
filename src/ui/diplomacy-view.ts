@@ -23,12 +23,6 @@ const weeks = (d: number) => { const n = Math.max(1, Math.ceil(d / 7)); return n
 export class DiplomacyView {
   constructor(private host: DiplomacyHost) {}
 
-  /** Quante cose aspettano una risposta: per il segno sulla scheda e l'agenda. */
-  static waiting(w: World): number {
-    const c = w.state.chancery, me = w.state.player;
-    if (!c) return 0;
-    return c.offers.length + c.crises.filter((x) => !x.choice && (x.b === me || (x.a === me && x.stage === 'rifiuto'))).length;
-  }
 
   /** Proposte e crisi, in cima alla scheda Diplomazia. */
   desk(): Node | null {

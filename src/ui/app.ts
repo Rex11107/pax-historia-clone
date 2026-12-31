@@ -16,6 +16,8 @@ import { riskySeas } from '../engine/naval-war';
 import { seaName } from '../engine/seas';
 import { NavyView } from './navy-view';
 import { DiplomacyView } from './diplomacy-view';
+import { AgendaView } from './agenda-view';
+import { agendaOf, type Place } from '../engine/agenda';
 import { casusText, type WorldMode } from '../engine/chancery';
 import { PeaceView } from './peace-view';
 import { ColonialView } from './colonial-view';
@@ -98,6 +100,13 @@ export class App {
     rerender: () => app.render(),
     dialog: (t, c, l, f) => app.dialog(t, c, l, f),
   });
+  dispTab: 'dispacci' | 'agenda' = 'dispacci';
+  agenda = new AgendaView({
+    get world() { return app.game.world; },
+    go: (p) => app.goTo(p),
+    talk: (t) => { app.chatWith = t; app.setTab('diplomacy'); },
+    show: (ids, at) => { app.map.highlight = new Set(ids); app.map.focusBetween(at, at); app.map.invalidate(); },
+  });
   armyTab: 'terra' | 'mare' = 'terra';
   trade: { mode: 'buy' | 'sell'; res: ResourceId; qty: number } = { mode: 'buy', res: 'carbone', qty: 1 };
 
@@ -163,19 +172,31 @@ export class App {
     const s = this.game.state;
     const n = s.nations[s.player];
     $('#date').textContent = formatDate(s.day);
-    $('#nation').textContent = this.game.world.profiles[s.player].name;
+    // un segno sulle schede quando c'è qualcosa da decidere subito
+    const due = agendaOf(this.game.world, s.player).filter((x) => x.level === 'urgente' || (x.level === 'da fare' && x.place === 'diplomazia'));
+    $('.tabs button[data-tab=dispatches]').classList.toggle('due', due.length > 0);
+    $('.tabs button[data-tab=diplomacy]').classList.toggle('due', due.some((x) => x.place === 'diplomazia'));
+    $('#nation').replaceChildren(this.game.world.profiles[s.player].name, enemiesOf(s, s.player).size ? h('b', { class: 'war' }, ' · in guerra') : '');
     const b = n.lastBudget ?? budget(this.game.world, s.player);
     $('#stats').replaceChildren(...[
       h('span', { title: 'Tesoro (milioni)' }, h('b', null, Math.round(n.treasury)), ' M', h('small', { class: b.net >= 0 ? 'pos' : 'neg' }, ` ${b.net >= 0 ? '+' : ''}${b.net.toFixed(1)}`)),
       h('span', { title: 'Riserva di uomini' }, h('b', null, fmtK(n.manpower)), ' uomini'),
-      h('span', { title: 'Stabilità interna' }, 'stabilità ', h('b', null, Math.round(n.stability))),
-      enemiesOf(s, s.player).size ? h('span', { class: 'war' }, 'in guerra') : null,
-      politicsOf(this.game.world, s.player)?.crisis ? h('span', { class: 'war', style: 'cursor:pointer', onclick: () => { this.govTab = 'politics'; this.setTab('government'); } }, 'crisi di governo') : null,
+      h('span', { title: 'Stabilità interna' }, 'stab. ', h('b', null, Math.round(n.stability))),
+      politicsOf(this.game.world, s.player)?.crisis ? h('span', { class: 'war', style: 'cursor:pointer', onclick: () => { this.govTab = 'politics'; this.setTab('government'); } }, 'crisi') : null,
     ].filter((x): x is HTMLSpanElement => !!x));
   }
 
+  /** Apre la schermata dove si decide una voce dell'agenda. */
+  goTo(p: Place) {
+    if (p === 'diplomazia') { this.chatWith = null; this.setTab('diplomacy'); return; }
+    if (p === 'esercito' || p === 'marina') { this.armyTab = p === 'marina' ? 'mare' : 'terra'; this.setTab('army'); return; }
+    this.setTab('government');
+    this.govTab = ({ politica: 'politics', colonie: 'colonies', ricerca: 'research', bilancio: 'budget' } as const)[p];
+    this.render();
+  }
+
   setTab(t: Tab, open = true) {
-    if (this.map && ((t !== 'peace' && this.tab === 'peace') || (t !== 'government' && this.tab === 'government' && this.govTab === 'colonies'))) { this.map.highlight = null; this.map.invalidate(); }
+    if (this.map && ((t !== 'peace' && this.tab === 'peace') || (t !== 'government' && this.tab === 'government' && this.govTab === 'colonies') || (t !== 'dispatches' && this.tab === 'dispatches' && this.dispTab === 'agenda'))) { this.map.highlight = null; this.map.invalidate(); }
     this.tab = t;
     document.querySelectorAll<HTMLButtonElement>('.tabs button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
     if (open) this.openSheet();
@@ -211,7 +232,7 @@ export class App {
       army: () => [this.armyTab === 'mare' ? 'Marina' : 'Esercito', this.viewForces()],
       diplomacy: () => (this.chatWith ? [nationName(this.game.world, this.chatWith), this.viewChat(this.chatWith)] : ['Diplomazia', this.viewDiplomacy()]),
       government: () => [this.govTitle(), this.viewGovernment()],
-      dispatches: () => ['Dispacci', this.viewDispatches()],
+      dispatches: () => [this.dispTab === 'agenda' ? 'Agenda e fronti' : 'Dispacci', h('div', null, this.dispNav(), this.dispTab === 'agenda' ? this.agenda.view() : this.viewDispatches())],
       province: () => [this.provinceId !== null ? placeName(this.game.world.map.provinces[this.provinceId]) : 'Provincia', this.viewProvince()],
       unit: () => { const u = this.unit(); return [u ? u.name : 'Unità', this.viewUnit()]; },
       settings: () => ['Impostazioni', this.viewSettings()],
@@ -935,6 +956,12 @@ export class App {
     });
   }
 
+  private dispNav(): Node {
+    const n = agendaOf(this.game.world, this.game.state.player).filter((x) => x.level !== 'promemoria').length;
+    const go = (t: 'dispacci' | 'agenda', label: string) => h('button', { class: this.dispTab === t ? 'on' : '', onclick: () => { this.dispTab = t; if (t === 'dispacci') { this.map.highlight = null; this.map.invalidate(); } this.render(); } }, label);
+    return h('div', { class: 'seg subnav' }, go('dispacci', 'Dispacci'), go('agenda', n ? `Agenda e fronti (${n})` : 'Agenda e fronti'));
+  }
+
   private viewDispatches(): Node {
     const s = this.game.state;
     const items = [...s.dispatches].reverse();
@@ -1147,5 +1174,5 @@ function policyEffect(key: keyof Policies, v: string): string {
   if (key === 'infrastructure') parts.push(`costo ${Math.round((e.cost as number) * 100)}% delle entrate`, `ferrovie +${e.rail}/settimana`);
   if (key === 'navy') parts.push(v === 'reduced' ? 'navi pronte all\'85%, cantieri senza denaro' : v === 'program' ? 'molto più denaro ai cantieri, finché hanno lavoro' : 'tre decimi della spesa ai cantieri');
   if (key === 'press') parts.push(`stabilità ${signed(e.stability as number)}`, `stanchezza di guerra ${pct(e.exhaustion as number)}`);
-  return parts.join(', ').replace(/^(entrate 0%, stabilità 0|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
+  return parts.join(', ').replace(/^(entrate 0%, stabilità 0|uomini istruiti 0%, costo dell'esercito 0%|stabilità 0, stanchezza di guerra 0%)$/, 'nessun effetto particolare');
 }
